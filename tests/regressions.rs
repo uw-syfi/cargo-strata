@@ -3,6 +3,25 @@
 use cargo_strata::config::Config;
 use cargo_strata::crates::{Edge, evaluate};
 
+#[test]
+fn verus_only_still_reports_non_test_items() {
+    let facts = cargo_strata::facts::scan_facts("fn live() {}", false, false).unwrap();
+    assert_eq!(facts.plain_items, [(1, "fn".to_string())]);
+}
+
+#[test]
+fn verus_only_ignores_test_items_and_inline_test_modules() {
+    let src = "#[cfg(test)] mod tests { struct Helper; impl Helper {} }\n\
+               #[cfg(test)] fn test_helper() {}\n\
+               mod nested { #[cfg(test)] struct Fixture; }\n\
+               #[cfg(any(test, feature = \"live\"))] fn maybe_live() {}\n\
+               #[cfg(not(test))] fn live() {}\n";
+    for skip_other_lints in [false, true] {
+        let facts = cargo_strata::facts::scan_facts(src, false, skip_other_lints).unwrap();
+        assert_eq!(facts.plain_items, [(4, "fn".to_string()), (5, "fn".to_string())]);
+    }
+}
+
 fn ws(names: &[&str]) -> std::collections::BTreeMap<String, String> {
     names
         .iter()

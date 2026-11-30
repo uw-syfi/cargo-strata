@@ -4,6 +4,8 @@
 //! One visitor, instantiated over `syn` and (feature `verus`) `verus_syn`.
 //! Macro bodies other than `verus!` are token-scanned with the same fact
 //! shapes, so a struct literal inside `vec![..]` is still seen.
+//! The `verus-only` item inventory excludes `#[cfg(test)]` items and their
+//! module bodies: test helpers are not part of the verified production crate.
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
@@ -289,7 +291,7 @@ macro_rules! facts_scanner {
                 pub impl_self: Vec<Option<Vec<String>>>,
             }
 
-            fn is_cfg_test(attrs: &[$syn::Attribute]) -> bool {
+            pub(super) fn is_cfg_test(attrs: &[$syn::Attribute]) -> bool {
                 attrs.iter().any(|a| {
                     crate::scan::is_named(
                         a.path().segments.iter().map(|s| &s.ident),
@@ -372,7 +374,7 @@ macro_rules! facts_scanner {
                 }
             }
 
-            fn item_attrs(i: &$syn::Item) -> &[$syn::Attribute] {
+            pub(super) fn item_attrs(i: &$syn::Item) -> &[$syn::Attribute] {
                 use $syn::Item as I;
                 match i {
                     I::Const(x) => &x.attrs,
@@ -749,6 +751,9 @@ fn top_items(items: &[syn::Item], out: &mut Vec<(usize, String)>) {
 fn plain_items(items: &[syn::Item], out: &mut Vec<(usize, String)>) {
     use syn::Item as I;
     for i in items {
+        if plain::is_cfg_test(plain::item_attrs(i)) {
+            continue;
+        }
         match i {
             I::Use(_) | I::ExternCrate(_) => {}
             I::Mod(m) => {
