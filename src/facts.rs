@@ -4,8 +4,9 @@
 //! One visitor, instantiated over `syn` and (feature `verus`) `verus_syn`.
 //! Macro bodies other than `verus!` are token-scanned with the same fact
 //! shapes, so a struct literal inside `vec![..]` is still seen.
-//! The `verus-only` item inventory excludes `#[cfg(test)]` items and their
+//! The `verus-only` item inventory excludes `#[cfg(test)]` items and inline
 //! module bodies: test helpers are not part of the verified production crate.
+//! Each source file is inventoried independently, including external modules.
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
 
