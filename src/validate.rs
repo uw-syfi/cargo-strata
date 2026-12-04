@@ -2,7 +2,7 @@
 //! overlapping layers or groups, impossible `may_depend_on`. Every message
 //! starts with `file:line:`.
 
-use crate::axis::holds;
+use crate::axis::{holds, holds_unexcluded};
 use crate::config::{Config, Layer, glob_match};
 use crate::dirs::DirPattern;
 
@@ -187,6 +187,17 @@ fn axis(
                         l.name
                     ));
                 }
+            }
+        }
+        for g in l.exclude.iter().filter(|_| !unknown_ok) {
+            if !ws.iter().any(|(n, dir)| {
+                glob_match(g, n) && holds_unexcluded(l, n, dir.as_deref()).is_some()
+            }) {
+                out.push(format!(
+                    "{f}:{}: {what} `{}`: `exclude` entry `{g}` matches no crate the {what} would hold",
+                    at(tbl(i), "exclude", g),
+                    l.name
+                ));
             }
         }
         for dep in l.may_depend_on.iter().flatten() {

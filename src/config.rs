@@ -311,6 +311,10 @@ pub struct Layer {
     /// allowed only between instances that agree on every capture name both
     /// entries have.
     pub dir: Option<String>,
+    /// Crate-name globs this entry does not hold, though they match `crates`
+    /// or live under `dir`, so a later entry can hold them instead.
+    #[serde(default)]
+    pub exclude: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Clone, Default)]

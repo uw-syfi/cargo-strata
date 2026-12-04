@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Rules
+
+* `exclude` on a layer or group: crate-name globs the entry does not hold,
+  though they match `crates` or live under `dir`, so a later entry can hold
+  them. One crate kind in a directory-held entry (a version's generated
+  root) can follow its own rule without a `[[crate]]` exemption per name,
+  which was reported stale for a matching crate that did not need it. An
+  `exclude` glob that matches no crate the entry would hold is a
+  configuration error.
+
+### API
+
+* `config::Layer` gains `exclude`; `axis::holds_unexcluded` is membership
+  before it applies.
+
 ## 0.5.1
 
 ### Performance

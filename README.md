@@ -242,6 +242,7 @@ example framework/plugin/deploy) checked the same way as layers.
 | `external_allow` | Normal deps on non-workspace crates must match one of these globs (`[]` forbids all) |
 | `external_deny` | Normal deps on non-workspace crates matching these are violations |
 | `dir` | Directory pattern (root-relative) every member crate of this layer/group must live in or under (`error[placement]`); without `crates`, membership itself. See below |
+| `exclude` | Crate-name globs this layer/group does not hold, though they match `crates` or live under `dir`; a later entry may hold them. Each must match a crate the entry would otherwise hold |
 
 Only edges between two crates that both belong to the axis are compared.
 Ordered layers cannot express a matrix (a mediator may use a proposer, a
@@ -269,6 +270,14 @@ instance from where it lives.
 With `allow_unknown_names` off, a `dir` without `crates` that holds no crate
 is a configuration error, and two entries that hold one crate (by name or by
 directory) overlap.
+
+`exclude` carves crates out of an entry by name, so one crate kind in a
+folder can follow its own rule: with `dir = "versions/{domain}/{version}"`
+and `exclude = ["*-root"]` on `version`, a `root` entry with
+`crates = ["*-root"]` and the same `dir` holds each version's root crate,
+and may use what the rest of the version may not. A new domain's root joins
+`root` with no config edit. With `allow_unknown_names` off, an `exclude`
+glob that matches no crate the entry would hold is a configuration error.
 
 ### `[[crate]]`
 
