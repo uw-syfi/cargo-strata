@@ -286,6 +286,76 @@ fn a_new_domain_joins_its_group_by_directory() {
     assert!(text(&c.run().unwrap()).contains("not on `domain` (domain = b)"));
 }
 
+/// Each version holds a root crate the `version` group excludes by name, so
+/// the `root` group, which may use the examples, holds it instead: with no
+/// entry per domain, and the rest of the version still may not.
+#[test]
+fn exclude_hands_a_crate_to_a_later_group() {
+    let c = Checkout::new();
+    let root_group = "\n[[group]]\nname = \"root\"\ncrates = [\"*-root\"]\ndir = \"versions/{domain}/{version}\"\nmay_depend_on = [\"sdk\", \"examples\", \"domain\"]\n";
+    let version_deps = "may_depend_on = [\"sdk\", \"domain\", \"version\"]\n";
+    let with_root = CONFIG.replace(
+        version_deps,
+        "may_depend_on = [\"sdk\", \"domain\", \"root\", \"version\"]\nexclude = [\"*-root\"]\n",
+    );
+    c.config(&format!("{with_root}{root_group}"));
+    for (d, v) in [("a", "v1"), ("a", "v2"), ("b", "v1")] {
+        let ws = format!("versions/{d}/{v}");
+        c.write(
+            &format!("{ws}/Cargo.toml"),
+            "[workspace]\nresolver = \"2\"\nmembers = [\"lib\", \"root\"]\n",
+        );
+        c.package(
+            &format!("{ws}/root"),
+            &format!("{d}-{v}-root"),
+            &[
+                ("toy", "../../../../lib/sdk/examples/toy"),
+                (
+                    &format!("{d}-dom"),
+                    &format!("../../../../lib/domains/{d}/{d}-dom"),
+                ),
+            ],
+        );
+        c.depend(&format!("{ws}/lib"), &format!("{d}-{v}-root"), "../root");
+    }
+    let o = c.run().unwrap();
+    assert_eq!(o.violations, 0, "{}", text(&o));
+
+    c.depend(
+        "versions/b/v1/lib",
+        "toy",
+        "../../../../lib/sdk/examples/toy",
+    );
+    c.depend("versions/a/v1/root", "a-v1-lib", "../lib");
+    let o = c.run().unwrap();
+    let e = errors(&o, "crate");
+    assert_eq!(e.len(), 2, "{}", text(&o));
+    assert!(
+        e.iter().any(|l| l.contains("`b-v1-lib` -> `toy` (normal dependency): group `version` may depend on `sdk`, `domain`, `root`, `version` only, not `examples`")),
+        "{}",
+        text(&o)
+    );
+    assert!(
+        e.iter().any(|l| l.contains("`a-v1-root` -> `a-v1-lib` (normal dependency): group `root` may depend on `sdk`, `examples`, `domain` only, not `version`")),
+        "{}",
+        text(&o)
+    );
+
+    // Without `exclude`, both groups hold the root crates.
+    c.config(&format!(
+        "{}{root_group}",
+        CONFIG.replace(
+            version_deps,
+            "may_depend_on = [\"sdk\", \"domain\", \"root\", \"version\"]\n"
+        )
+    ));
+    let e = run_with(None, Some(&c.root.join("strata.toml")), false).unwrap_err();
+    assert!(
+        e.contains("crate `a-v1-root` is in groups `version`"),
+        "{e}"
+    );
+}
+
 #[test]
 fn a_crate_outside_every_group_is_reported() {
     let c = Checkout::new();
@@ -382,6 +452,14 @@ fn config_errors_name_their_line() {
         e.contains(":10: crate `core` is in groups `one` (line 6) and `two`"),
         "{e}"
     );
+
+    c.config("[[workspace]]\ndir = \"lib\"\n\n[[group]]\nname = \"g\"\ndir = \"lib/sdk\"\nexclude = [\"core\", \"a-dom\"]\n");
+    let e = bad("dead exclude");
+    assert!(
+        e.contains(":7: group `g`: `exclude` entry `a-dom` matches no crate the group would hold"),
+        "{e}"
+    );
+    assert!(!e.contains("entry `core`"), "{e}");
 }
 
 #[test]

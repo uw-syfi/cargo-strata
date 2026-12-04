@@ -14,7 +14,17 @@ pub struct Membership {
 /// The captures if entry `l` holds crate `name`, living in `dir` (relative
 /// to the root; `None` when unknown or outside it). With `crates`, the name
 /// decides and `dir` only names the instance; without, the directory decides.
+/// A name matching `exclude` is never held.
 pub fn holds(l: &Layer, name: &str, dir: Option<&str>) -> Option<Captures> {
+    if l.exclude.iter().any(|g| glob_match(g, name)) {
+        return None;
+    }
+    holds_unexcluded(l, name, dir)
+}
+
+/// `holds` before `exclude` applies: whether a crate matches `crates` or
+/// lives under `dir`.
+pub fn holds_unexcluded(l: &Layer, name: &str, dir: Option<&str>) -> Option<Captures> {
     let instance = || {
         let pat = DirPattern::new(l.dir.as_deref()?).ok()?;
         pat.contains(dir?)

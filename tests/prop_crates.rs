@@ -64,7 +64,12 @@ fn k(c: &str, f: &str, t: &str, kind: &str) -> Key {
 }
 
 fn member(axis: &[Layer], name: &str) -> Option<usize> {
-    (0..axis.len()).find(|&i| axis[i].crates.iter().flatten().any(|p| g(p, name)))
+    (0..axis.len()).find(|&i| holds(&axis[i], name))
+}
+
+/// An entry holds a crate its `crates` match and its `exclude` does not.
+fn holds(l: &Layer, name: &str) -> bool {
+    l.crates.iter().flatten().any(|p| g(p, name)) && !l.exclude.iter().any(|p| g(p, name))
 }
 
 /// The axis verdict for an internal edge, as a bool, before exemptions.
@@ -289,6 +294,7 @@ fn axis(prefix: &'static str) -> impl Strategy<Value = Vec<Layer>> {
                 glob_list(1),
                 prop::option::of(glob_list(3)),
                 glob_list(1),
+                glob_list(1),
             ),
             0..4,
         ),
@@ -298,7 +304,7 @@ fn axis(prefix: &'static str) -> impl Strategy<Value = Vec<Layer>> {
             ls.into_iter()
                 .enumerate()
                 .map(
-                    |(i, (crates, deps, deny, deny_normal, ext_allow, ext_deny))| Layer {
+                    |(i, (crates, deps, deny, deny_normal, ext_allow, ext_deny, exclude))| Layer {
                         name: format!("{prefix}{i}"),
                         crates: Some(crates),
                         may_depend_on: if use_deps {
@@ -310,6 +316,7 @@ fn axis(prefix: &'static str) -> impl Strategy<Value = Vec<Layer>> {
                         deny_normal,
                         external_allow: ext_allow,
                         external_deny: ext_deny,
+                        exclude,
                         ..Default::default()
                     },
                 )
@@ -546,7 +553,7 @@ proptest! {
         let layers: Vec<Layer> = (0..n).map(|i| Layer {
             name: format!("L{i}"),
             crates: Some(WS.iter().enumerate().filter(|(j, _)| assign[*j] % n == i).map(|(_, w)| w.to_string()).collect()),
-            may_depend_on: None, deny: vec![], deny_normal: vec![], external_allow: None, external_deny: vec![], dir: None,
+            may_depend_on: None, deny: vec![], deny_normal: vec![], external_allow: None, external_deny: vec![], dir: None, exclude: vec![],
         }).collect();
         let cfg = Config { check_build: true, check_optional: true, skip_cfg_test: true, group_dev: true, layers, ..Config::default() };
         let ws: Vec<String> = WS.iter().map(|s| s.to_string()).collect();
@@ -591,10 +598,11 @@ fn axis_toml(kind: &str, axis: &[Layer]) -> String {
             t += &format!("may_depend_on = {}\n", toml_list(&m));
         }
         t += &format!(
-            "deny = {}\ndeny_normal = {}\nexternal_deny = {}\n",
+            "deny = {}\ndeny_normal = {}\nexternal_deny = {}\nexclude = {}\n",
             toml_list(&l.deny),
             toml_list(&l.deny_normal),
-            toml_list(&l.external_deny)
+            toml_list(&l.external_deny),
+            toml_list(&l.exclude)
         );
         if let Some(a) = &l.external_allow {
             t += &format!("external_allow = {}\n", toml_list(a));
@@ -658,7 +666,7 @@ mod end_to_end {
             // (the pure oracle keeps "first wins").
             for axis in [&c.layers, &c.groups] {
                 for w in WS {
-                    prop_assume!(axis.iter().filter(|l| l.crates.iter().flatten().any(|g| cargo_strata::config::glob_match(g, w))).count() <= 1);
+                    prop_assume!(axis.iter().filter(|l| holds(l, w)).count() <= 1);
                 }
             }
             let (cfg, ws, edges) = c.build();
