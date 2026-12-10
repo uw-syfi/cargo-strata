@@ -240,6 +240,91 @@ mod axes {
     }
 
     #[test]
+    fn must_depend_on_requires_a_normal_edge_into_each_named_entry() {
+        let cfg = r#"
+            [[layer]]
+            name = "engine"
+            crates = ["eng-*"]
+            [[layer]]
+            name = "ffi"
+            crates = ["ffi"]
+            [[layer]]
+            name = "hw"
+            crates = ["hw-*"]
+            may_depend_on = ["engine"]
+            must_depend_on = ["engine"]
+        "#;
+        let names = [
+            "eng-gpu", "eng-cpu", "ffi", "hw-ok", "hw-none", "hw-dev", "hw-ffi",
+        ];
+        let r = reasons(
+            cfg,
+            &names,
+            &[
+                edge("hw-ok", "eng-gpu", "normal"),
+                edge("hw-dev", "eng-cpu", "dev"), // a dev edge does not count
+                edge("hw-ffi", "eng-cpu", "normal"),
+                edge("hw-ffi", "ffi", "normal"), // allowed by must_depend_on? no: may_depend_on refuses it
+            ],
+        );
+        let t = r.join("\n");
+        assert!(
+            t.contains("hw-none->: layer `hw` must depend on a crate of layer `engine` (normal dependency), and `hw-none` has none"),
+            "{t}"
+        );
+        assert!(t.contains("hw-dev->: layer `hw` must depend on"), "{t}");
+        assert!(
+            t.contains("hw-ffi->ffi: layer `hw` may depend on `engine` only, not `ffi`"),
+            "{t}"
+        );
+        assert!(!t.contains("hw-ok"), "{t}");
+        assert_eq!(r.len(), 3, "{t}");
+    }
+
+    #[test]
+    fn external_build_closes_build_dependencies() {
+        let open = r#"
+            [[layer]]
+            name = "v"
+            crates = ["v"]
+            external_allow = ["vstd"]
+        "#;
+        let closed = format!("{open}external_build = true\n");
+        let edges = [edge("v", "cc", "build"), edge("v", "vstd", "normal")];
+        assert!(reasons(open, &["v"], &edges).is_empty());
+        let r = reasons(&closed, &["v"], &edges);
+        assert_eq!(r.len(), 1, "{r:?}");
+        assert!(
+            r[0].starts_with("v->cc: layer `v` may depend on external"),
+            "{r:?}"
+        );
+    }
+
+    #[test]
+    fn must_depend_on_unknown_entry_is_a_config_error() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("Cargo.toml"),
+            "[package]\nname = \"solo\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+        )
+        .unwrap();
+        std::fs::create_dir(dir.path().join("src")).unwrap();
+        std::fs::write(dir.path().join("src/lib.rs"), "").unwrap();
+        std::fs::write(
+            dir.path().join("strata.toml"),
+            "[[layer]]\nname = \"a\"\ncrates = [\"solo\"]\nmust_depend_on = [\"nope\"]\n",
+        )
+        .unwrap();
+        let err = cargo_strata::run(Some(&dir.path().join("Cargo.toml")), None)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("must_depend_on names unknown layer `nope`"),
+            "{err}"
+        );
+    }
+
+    #[test]
     fn external_rules_reach_and_membership() {
         let cfg = r#"
             require_layer = true

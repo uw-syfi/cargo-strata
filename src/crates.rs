@@ -247,8 +247,9 @@ pub fn evaluate_local(
                     push(reason);
                 }
             }
-        } else if e.kind == "normal"
-            && let Some(ax) = member(&cfg.layers, &e.from).map(|m| &cfg.layers[m.index])
+        } else if let Some(ax) = member(&cfg.layers, &e.from)
+            .map(|m| &cfg.layers[m.index])
+            .filter(|ax| e.kind == "normal" || e.kind == "build" && ax.external_build)
         {
             if let Some(g) = ax.external_deny.iter().find(|g| glob_match(g, &e.to)) {
                 push(format!(
@@ -352,6 +353,40 @@ pub fn evaluate_local(
                     },
                     format!("crate belongs to no `{key}`"),
                 ));
+            }
+        }
+    }
+
+    // Required dependencies: each member of an entry with `must_depend_on`
+    // has a normal edge to a crate of every named entry (optional edges
+    // count only when `check_optional` does).
+    for (axis, key) in [(&cfg.layers, "layer"), (&cfg.groups, "group")] {
+        for (&name, &manifest) in &workspace {
+            let Some(from) = member(axis, name) else {
+                continue;
+            };
+            for need in &axis[from.index].must_depend_on {
+                let met = edges.iter().any(|e| {
+                    e.from == *name
+                        && e.kind == "normal"
+                        && (cfg.check_optional || !e.optional)
+                        && member(axis, &e.to).is_some_and(|m| &axis[m.index].name == need)
+                });
+                if !met {
+                    out.push((
+                        Edge {
+                            from: name.clone(),
+                            to: String::new(),
+                            kind: "normal",
+                            manifest: manifest.clone(),
+                            optional: false,
+                        },
+                        format!(
+                            "{key} `{}` must depend on a crate of {key} `{need}` (normal dependency), and `{name}` has none",
+                            axis[from.index].name
+                        ),
+                    ));
+                }
             }
         }
     }

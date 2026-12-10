@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.6.0
+
+### Rules
+
+* `must_depend_on` on a layer or group: names of entries on the same axis
+  that every member must depend on through at least one normal edge. A
+  harness layer can require that each of its crates exercises a given layer
+  (tests that must run the verified engine, say); a dev dependency does not
+  count. An unknown name is a configuration error with its config line.
+* `external_build` on a layer: `external_allow` and `external_deny` also
+  judge build dependencies, so a closed layer can close its build scripts.
+
+### API
+
+* `config::Layer` gains `must_depend_on` and `external_build`.
+
 ## 0.5.2
 
 ### Rules

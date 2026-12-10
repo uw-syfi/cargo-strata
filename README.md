@@ -145,7 +145,7 @@ error[path-dep]: versions/a/v1/lib/Cargo.toml: `a-v1-lib` has a path dependency 
 
 ```yaml
 - uses: dtolnay/rust-toolchain@stable
-- run: cargo install cargo-strata --version 0.5.2 --locked
+- run: cargo install cargo-strata --version 0.6.0 --locked
 - run: cargo strata check
 ```
 
@@ -238,9 +238,11 @@ example framework/plugin/deploy) checked the same way as layers.
 | --- | --- |
 | `name`, `crates` | Layer name; crate-name globs (`*`, `?`, `[..]`). Without `crates`, the members are the crates living under `dir` (one of the two is required) |
 | `may_depend_on` | Exact list of layer names this layer may depend on (own layer is not implicit). When absent, layers are ordered lowest first and a crate may depend on its own and lower layers |
+| `must_depend_on` | Names of entries on the same axis: every member must have a normal dependency on at least one crate of each (`error[crate]` naming the member). A dev dependency does not count; an optional one counts only with `check_optional`. For a harness layer that must exercise a given layer, say tests that must run the engine |
 | `deny`, `deny_normal` | Members may not depend on crates matching these globs (`deny_normal`: normal edges only) |
 | `external_allow` | Normal deps on non-workspace crates must match one of these globs (`[]` forbids all) |
 | `external_deny` | Normal deps on non-workspace crates matching these are violations |
+| `external_build` | Apply `external_allow` and `external_deny` to build dependencies too (default false: normal only) |
 | `dir` | Directory pattern (root-relative) every member crate of this layer/group must live in or under (`error[placement]`); without `crates`, membership itself. See below |
 | `exclude` | Crate-name globs this layer/group does not hold, though they match `crates` or live under `dir`; a later entry may hold them. Each must match a crate the entry would otherwise hold |
 
