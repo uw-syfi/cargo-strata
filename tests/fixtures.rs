@@ -296,7 +296,7 @@ mod axes {
             "[[layer]]\nname = \"a\"\ncrates = [\"solo\"]\nmust_depend_on = [\"nope\"]\n",
         )
         .unwrap();
-        let err = run(Some(&dir.path().join("Cargo.toml")), None)
+        let err = cargo_strata::run(Some(&dir.path().join("Cargo.toml")), None)
             .unwrap_err()
             .to_string();
         assert!(

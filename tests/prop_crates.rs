@@ -553,7 +553,7 @@ proptest! {
         let layers: Vec<Layer> = (0..n).map(|i| Layer {
             name: format!("L{i}"),
             crates: Some(WS.iter().enumerate().filter(|(j, _)| assign[*j] % n == i).map(|(_, w)| w.to_string()).collect()),
-            may_depend_on: None, deny: vec![], deny_normal: vec![], external_allow: None, external_deny: vec![], dir: None, exclude: vec![],
+            may_depend_on: None, deny: vec![], deny_normal: vec![], external_allow: None, external_deny: vec![], dir: None, exclude: vec![], must_depend_on: vec![],
         }).collect();
         let cfg = Config { check_build: true, check_optional: true, skip_cfg_test: true, group_dev: true, layers, ..Config::default() };
         let ws: Vec<String> = WS.iter().map(|s| s.to_string()).collect();
