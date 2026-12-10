@@ -247,8 +247,9 @@ pub fn evaluate_local(
                     push(reason);
                 }
             }
-        } else if e.kind == "normal"
-            && let Some(ax) = member(&cfg.layers, &e.from).map(|m| &cfg.layers[m.index])
+        } else if let Some(ax) = member(&cfg.layers, &e.from)
+            .map(|m| &cfg.layers[m.index])
+            .filter(|ax| e.kind == "normal" || e.kind == "build" && ax.external_build)
         {
             if let Some(g) = ax.external_deny.iter().find(|g| glob_match(g, &e.to)) {
                 push(format!(

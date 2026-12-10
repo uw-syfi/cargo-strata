@@ -242,6 +242,7 @@ example framework/plugin/deploy) checked the same way as layers.
 | `deny`, `deny_normal` | Members may not depend on crates matching these globs (`deny_normal`: normal edges only) |
 | `external_allow` | Normal deps on non-workspace crates must match one of these globs (`[]` forbids all) |
 | `external_deny` | Normal deps on non-workspace crates matching these are violations |
+| `external_build` | Apply `external_allow` and `external_deny` to build dependencies too (default false: normal only) |
 | `dir` | Directory pattern (root-relative) every member crate of this layer/group must live in or under (`error[placement]`); without `crates`, membership itself. See below |
 | `exclude` | Crate-name globs this layer/group does not hold, though they match `crates` or live under `dir`; a later entry may hold them. Each must match a crate the entry would otherwise hold |
 

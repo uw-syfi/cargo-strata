@@ -282,6 +282,25 @@ mod axes {
     }
 
     #[test]
+    fn external_build_closes_build_dependencies() {
+        let open = r#"
+            [[layer]]
+            name = "v"
+            crates = ["v"]
+            external_allow = ["vstd"]
+        "#;
+        let closed = format!("{open}external_build = true\n");
+        let edges = [edge("v", "cc", "build"), edge("v", "vstd", "normal")];
+        assert!(reasons(open, &["v"], &edges).is_empty());
+        let r = reasons(&closed, &["v"], &edges);
+        assert_eq!(r.len(), 1, "{r:?}");
+        assert!(
+            r[0].starts_with("v->cc: layer `v` may depend on external"),
+            "{r:?}"
+        );
+    }
+
+    #[test]
     fn must_depend_on_unknown_entry_is_a_config_error() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(

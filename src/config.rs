@@ -310,6 +310,11 @@ pub struct Layer {
     /// globs are violations.
     #[serde(default)]
     pub external_deny: Vec<String>,
+    /// Apply `external_allow` and `external_deny` to build dependencies
+    /// too (a build script's crates run at build time, so a closed layer
+    /// may want them closed as well).
+    #[serde(default)]
+    pub external_build: bool,
     /// Directory pattern (relative to `root`, `/`-separated) every member
     /// crate must live in or under; without `crates`, the members are the
     /// crates living there. A `{name}` segment splits the entry into one
