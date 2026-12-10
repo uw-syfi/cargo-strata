@@ -200,13 +200,18 @@ fn axis(
                 ));
             }
         }
-        for dep in l.may_depend_on.iter().flatten() {
-            if !layers.iter().any(|o| &o.name == dep) {
-                out.push(format!(
-                    "{f}:{}: {what} `{}`: may_depend_on names unknown {what} `{dep}`",
-                    at(tbl(i), "may_depend_on", dep),
-                    l.name
-                ));
+        for (key, list) in [
+            ("may_depend_on", l.may_depend_on.as_deref().unwrap_or(&[])),
+            ("must_depend_on", l.must_depend_on.as_slice()),
+        ] {
+            for dep in list {
+                if !layers.iter().any(|o| &o.name == dep) {
+                    out.push(format!(
+                        "{f}:{}: {what} `{}`: {key} names unknown {what} `{dep}`",
+                        at(tbl(i), key, dep),
+                        l.name
+                    ));
+                }
             }
         }
     }

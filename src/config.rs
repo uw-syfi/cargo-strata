@@ -290,6 +290,12 @@ pub struct Layer {
     /// live under `dir`.
     pub crates: Option<Vec<String>>,
     pub may_depend_on: Option<Vec<String>>,
+    /// Names of entries on the same axis: every member must have a normal
+    /// dependency on at least one crate of each (a test harness layer that
+    /// must exercise the engine, say). Counted on normal edges only; a
+    /// dev-dependency does not make the member use it.
+    #[serde(default)]
+    pub must_depend_on: Vec<String>,
     /// Members may not depend on crates matching these globs, on any edge
     /// kind the axis applies to. `layer_exempt`/`group_exempt` suppress it.
     #[serde(default)]

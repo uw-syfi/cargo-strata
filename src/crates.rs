@@ -356,6 +356,40 @@ pub fn evaluate_local(
         }
     }
 
+    // Required dependencies: each member of an entry with `must_depend_on`
+    // has a normal edge to a crate of every named entry (optional edges
+    // count only when `check_optional` does).
+    for (axis, key) in [(&cfg.layers, "layer"), (&cfg.groups, "group")] {
+        for (&name, &manifest) in &workspace {
+            let Some(from) = member(axis, name) else {
+                continue;
+            };
+            for need in &axis[from.index].must_depend_on {
+                let met = edges.iter().any(|e| {
+                    e.from == *name
+                        && e.kind == "normal"
+                        && (cfg.check_optional || !e.optional)
+                        && member(axis, &e.to).is_some_and(|m| &axis[m.index].name == need)
+                });
+                if !met {
+                    out.push((
+                        Edge {
+                            from: name.clone(),
+                            to: String::new(),
+                            kind: "normal",
+                            manifest: manifest.clone(),
+                            optional: false,
+                        },
+                        format!(
+                            "{key} `{}` must depend on a crate of {key} `{need}` (normal dependency), and `{name}` has none",
+                            axis[from.index].name
+                        ),
+                    ));
+                }
+            }
+        }
+    }
+
     out.sort_by(|a, b| {
         (&a.0.from, &a.0.to, a.0.kind, &a.1).cmp(&(&b.0.from, &b.0.to, b.0.kind, &b.1))
     });
