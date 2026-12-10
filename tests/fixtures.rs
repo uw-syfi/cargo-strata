@@ -254,7 +254,9 @@ mod axes {
             may_depend_on = ["engine"]
             must_depend_on = ["engine"]
         "#;
-        let names = ["eng-gpu", "eng-cpu", "ffi", "hw-ok", "hw-none", "hw-dev", "hw-ffi"];
+        let names = [
+            "eng-gpu", "eng-cpu", "ffi", "hw-ok", "hw-none", "hw-dev", "hw-ffi",
+        ];
         let r = reasons(
             cfg,
             &names,
@@ -271,7 +273,10 @@ mod axes {
             "{t}"
         );
         assert!(t.contains("hw-dev->: layer `hw` must depend on"), "{t}");
-        assert!(t.contains("hw-ffi->ffi: layer `hw` may depend on `engine` only, not `ffi`"), "{t}");
+        assert!(
+            t.contains("hw-ffi->ffi: layer `hw` may depend on `engine` only, not `ffi`"),
+            "{t}"
+        );
         assert!(!t.contains("hw-ok"), "{t}");
         assert_eq!(r.len(), 3, "{t}");
     }
@@ -291,8 +296,13 @@ mod axes {
             "[[layer]]\nname = \"a\"\ncrates = [\"solo\"]\nmust_depend_on = [\"nope\"]\n",
         )
         .unwrap();
-        let err = run(Some(&dir.path().join("Cargo.toml")), None).unwrap_err().to_string();
-        assert!(err.contains("must_depend_on names unknown layer `nope`"), "{err}");
+        let err = run(Some(&dir.path().join("Cargo.toml")), None)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("must_depend_on names unknown layer `nope`"),
+            "{err}"
+        );
     }
 
     #[test]
