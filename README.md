@@ -145,7 +145,7 @@ error[path-dep]: versions/a/v1/lib/Cargo.toml: `a-v1-lib` has a path dependency 
 
 ```yaml
 - uses: dtolnay/rust-toolchain@stable
-- run: cargo install cargo-strata --version 0.6.0 --locked
+- run: cargo install cargo-strata --version 0.7.0 --locked
 - run: cargo strata check
 ```
 
@@ -227,6 +227,7 @@ All tables reject unknown keys.
 | `lint_skip_cfg_test` | false | Source lints skip `#[cfg(test)]` items (by default they see test code) |
 | `unsafe_ratchet` | none | JSON file (workspace-relative) `{crate: allowed unsafe sites}` for `unsafe = "ratchet"` |
 | `root` | workspace root | Directory, relative to the config file's directory, that every directory and file in the config is relative to (and that messages print paths from). With `[[workspace]]`, the default is the config file's directory |
+| `include` | `[]` | Files and directories, relative to the config file's directory, holding more `[[layer]]` entries; see [Splitting layers across files](#splitting-layers-across-files) |
 | `path_packages` | false | Path dependencies that are not workspace members (no registry or git source) count as workspace crates for the crate rules: they join layers and groups (by name or directory), `allow` lists judge them, and `external_allow`/`external_deny` no longer see them. Only edges from members are checked; a path package's own edges are its workspace's business. Unknown-name checks count them |
 
 ### `[[layer]]` and `[[group]]`
@@ -280,6 +281,35 @@ and `exclude = ["*-root"]` on `version`, a `root` entry with
 and may use what the rest of the version may not. A new domain's root joins
 `root` with no config edit. With `allow_unknown_names` off, an `exclude`
 glob that matches no crate the entry would hold is a configuration error.
+
+### Splitting layers across files
+
+A config with many layers can keep one file per layer, so that adding a
+crate's layer does not edit a shared list:
+
+```toml
+# strata.toml
+require_layer = true
+include = ["strata.d"]
+```
+
+```toml
+# strata.d/10-core.toml
+[[layer]]
+name = "core"
+crates = ["core-*"]
+```
+
+Each `include` entry is a path relative to the config file's directory: a
+directory (every `*.toml` file in it, sorted by file name) or a single file.
+A missing path is an error. An included file may hold only `[[layer]]`
+entries; any other top-level key is an error that names the file. Layers are
+merged in order: the main file's own layers first, then each entry of
+`include` in the order written. Since unordered layers are lowest first,
+number the files (`10-core.toml`, `20-engine.toml`) or give every layer
+`may_depend_on`. A layer name defined twice, in two files or twice in one
+included file, is an error (exit code 2) naming both places. Messages about a
+layer give the file and line it was written on.
 
 ### `[[crate]]`
 

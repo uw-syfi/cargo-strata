@@ -5,6 +5,7 @@ pub mod dirs;
 pub mod facts;
 pub mod init;
 pub mod lints;
+pub mod load;
 pub mod metadata;
 pub mod modules;
 pub mod resolve;
@@ -102,21 +103,20 @@ pub fn run_with(
             .as_std_path()
             .join("strata.toml"),
     };
-    let text = std::fs::read_to_string(&cfg_path)
-        .map_err(|e| format!("cannot read {}: {e}", cfg_path.display()))?;
-    let cfg: config::Config =
-        toml::from_str(&text).map_err(|e| format!("{}: {e}", cfg_path.display()))?;
-    let cfg_name = cfg_path.display().to_string();
-    let lines = validate::Lines::new(&text);
+    let loaded = load::load(&cfg_path)?;
+    let cfg = &loaded.cfg;
+    let text = &loaded.sources[0].text;
+    let cfg_name = loaded.sources[0].name.clone();
+    let lines = validate::Lines::new(text);
     let cfg_dir = canonical(match cfg_path.parent() {
         Some(d) if !d.as_os_str().is_empty() => d,
         _ => Path::new("."),
     })?;
-    let (root, targets) = targets(&cfg, &cfg_dir, &lines, &cfg_name, manifest)?;
+    let (root, targets) = targets(cfg, &cfg_dir, &lines, &cfg_name, manifest)?;
 
     let mut known: Vec<(String, Option<String>)> = Vec::new();
     for t in &targets {
-        for (name, l) in crates::locals(&t.meta, &cfg, &root) {
+        for (name, l) in crates::locals(&t.meta, cfg, &root) {
             known.push((name, l.dir));
         }
     }
@@ -129,14 +129,15 @@ pub fn run_with(
         allow_unknown_names: cfg.allow_unknown_names || one_of_several,
         ..cfg.clone()
     };
-    let (bad, config_warnings) = validate::validate(&judged, &text, &known, &cfg_name);
+    let (bad, config_warnings) =
+        validate::validate_loaded(&judged, &loaded.sources, &loaded.layer_origin, &known);
     if !bad.is_empty() {
         return Err(bad.join("\n"));
     }
     let mut out = Outcome::default();
     out.warnings.extend(config_warnings);
     for t in &targets {
-        check_workspace(t, &cfg, &root, &lines, &cfg_name, strict, &mut out)?;
+        check_workspace(t, cfg, &root, &lines, &cfg_name, strict, &mut out)?;
     }
     if !VERUS_FEATURE && cfg.crates.iter().any(|r| r.verus) {
         out.warnings.push(

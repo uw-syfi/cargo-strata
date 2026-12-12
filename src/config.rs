@@ -55,6 +55,12 @@ pub struct Config {
     /// The same for groups.
     #[serde(default)]
     pub require_group: Require,
+    /// Files and directories (relative to the config file's directory)
+    /// holding more `[[layer]]` entries. A directory contributes every
+    /// `*.toml` file in it, sorted by name. Their layers follow this file's
+    /// own, in the order listed.
+    #[serde(default)]
+    pub include: Vec<String>,
     /// Layers, ordered lowest first unless `may_depend_on` is given.
     #[serde(default, rename = "layer")]
     pub layers: Vec<Layer>,

@@ -114,46 +114,65 @@ fn is_glob(s: &str) -> bool {
     s.contains(['*', '?', '['])
 }
 
+/// Where each entry of an axis was written: its file's [`Lines`] and name,
+/// and its position among that file's `[[header]]` tables.
+struct Origins<'s, 'a> {
+    lines: &'s [Lines<'a>],
+    names: &'s [&'s str],
+    /// Per entry: (file index, position among the file's `header` tables).
+    at: &'s [(usize, usize)],
+}
+
 #[allow(clippy::too_many_arguments)]
 fn axis(
     out: &mut Vec<String>,
     warn: &mut Vec<String>,
     unknown_ok: bool,
-    f: &str,
-    lines: &Lines,
+    origins: &Origins,
     header: &str,
     what: &str,
     layers: &[Layer],
     ws: &[(String, Option<String>)],
 ) {
-    let tbl_of = |l: &Layer| lines.find(header, "name", &l.name).unwrap_or(0);
-    let at = |t: usize, key: &str, item: &str| lines.item_line(t, key, item);
+    let file = |i: usize| origins.names[origins.at[i].0];
+    let lines_of = |i: usize| &origins.lines[origins.at[i].0];
+    // The entry's table: by position in its file (names may repeat), else
+    // the table holding its name.
+    let positional = |i: usize| {
+        let (s, k) = origins.at[i];
+        let l = &origins.lines[s];
+        (0..l.tables.len())
+            .filter(|&t| l.tables[t].0 == header)
+            .nth(k)
+    };
+    let tbl = |i: usize| {
+        positional(i).unwrap_or_else(|| {
+            lines_of(i)
+                .find(header, "name", &layers[i].name)
+                .unwrap_or(0)
+        })
+    };
+    let key_line = |i: usize, key: &str| lines_of(i).key_line(tbl(i), key);
+    let at = |i: usize, key: &str, item: &str| lines_of(i).item_line(tbl(i), key, item);
     // Duplicate names.
     for (i, l) in layers.iter().enumerate() {
         if layers[..i].iter().any(|p| p.name == l.name) {
-            let t = (0..lines.tables.len())
-                .filter(|&t| lines.tables[t].0 == header)
-                .nth(i)
-                .unwrap_or(0);
             out.push(format!(
-                "{f}:{}: {what} `{}` is defined twice",
-                lines.key_line(t, "name"),
+                "{}:{}: {what} `{}` is defined twice",
+                file(i),
+                lines_of(i).key_line(positional(i).unwrap_or(0), "name"),
                 l.name
             ));
         }
     }
-    // Position-based table lookup (names may repeat).
-    let tables: Vec<usize> = (0..lines.tables.len())
-        .filter(|&t| lines.tables[t].0 == header)
-        .collect();
-    let tbl = |i: usize| tables.get(i).copied().unwrap_or_else(|| tbl_of(&layers[i]));
     for (i, l) in layers.iter().enumerate() {
+        let f = file(i);
         if let Some(d) = &l.dir
             && let Err(e) = DirPattern::new(d)
         {
             out.push(format!(
                 "{f}:{}: {what} `{}`: `dir = \"{d}\"` is not a directory pattern: {e}",
-                lines.key_line(tbl(i), "dir"),
+                key_line(i, "dir"),
                 l.name
             ));
             continue;
@@ -161,7 +180,7 @@ fn axis(
         match (&l.crates, &l.dir) {
             (None, None) => out.push(format!(
                 "{f}:{}: {what} `{}`: needs `crates`, `dir` or both",
-                lines.key_line(tbl(i), "name"),
+                key_line(i, "name"),
                 l.name
             )),
             (Some(globs), _) => {
@@ -169,7 +188,7 @@ fn axis(
                     if !ws.iter().any(|(n, _)| glob_match(g, n)) {
                         out.push(format!(
                             "{f}:{}: {what} `{}`: `{g}` matches no workspace crate",
-                            at(tbl(i), "crates", g),
+                            at(i, "crates", g),
                             l.name
                         ));
                     }
@@ -183,7 +202,7 @@ fn axis(
                 {
                     out.push(format!(
                         "{f}:{}: {what} `{}`: `dir = \"{d}\"` holds no workspace crate",
-                        lines.key_line(tbl(i), "dir"),
+                        key_line(i, "dir"),
                         l.name
                     ));
                 }
@@ -195,7 +214,7 @@ fn axis(
             }) {
                 out.push(format!(
                     "{f}:{}: {what} `{}`: `exclude` entry `{g}` matches no crate the {what} would hold",
-                    at(tbl(i), "exclude", g),
+                    at(i, "exclude", g),
                     l.name
                 ));
             }
@@ -208,7 +227,7 @@ fn axis(
                 if !layers.iter().any(|o| &o.name == dep) {
                     out.push(format!(
                         "{f}:{}: {what} `{}`: {key} names unknown {what} `{dep}`",
-                        at(tbl(i), key, dep),
+                        at(i, key, dep),
                         l.name
                     ));
                 }
@@ -224,14 +243,20 @@ fn axis(
         if hits.len() > 1 {
             let (a, b) = (hits[0], hits[1]);
             let line = match layers[b].crates.iter().flatten().find(|g| glob_match(g, n)) {
-                Some(g) => at(tbl(b), "crates", g),
-                None => lines.key_line(tbl(b), "dir"),
+                Some(g) => at(b, "crates", g),
+                None => key_line(b, "dir"),
+            };
+            let first = key_line(a, key_of(&layers[a]));
+            let first = if origins.at[a].0 == origins.at[b].0 {
+                format!("line {first}")
+            } else {
+                format!("{}:{first}", file(a))
             };
             let msg = format!(
-                "{f}:{line}: crate `{n}` is in {what}s `{}` (line {}) and `{}`: overlapping {what}s; \
+                "{}:{line}: crate `{n}` is in {what}s `{}` ({first}) and `{}`: overlapping {what}s; \
                  each crate may be in one",
+                file(b),
                 layers[a].name,
-                lines.key_line(tbl(a), key_of(&layers[a])),
                 layers[b].name
             );
             if !out.contains(&msg) {
@@ -287,8 +312,9 @@ fn axis(
             // A permission matrix may allow both directions (crates still
             // cannot cycle: cargo rejects that), so this is a warning.
             warn.push(format!(
-                "{f}:{}: {what}s permit each other in a cycle: {} -> {} (allowed, but check it is intended)",
-                at(tbl(cycle[0]), "may_depend_on", next),
+                "{}:{}: {what}s permit each other in a cycle: {} -> {} (allowed, but check it is intended)",
+                file(cycle[0]),
+                at(cycle[0], "may_depend_on", next),
                 names.join(" -> "),
                 names[0]
             ));
@@ -306,27 +332,57 @@ pub fn validate(
     ws: &[(String, Option<String>)],
     f: &str,
 ) -> (Vec<String>, Vec<String>) {
-    let lines = Lines::new(text);
+    let sources = [crate::load::Source {
+        name: f.to_string(),
+        text: text.to_string(),
+    }];
+    let origin: Vec<(usize, usize)> = (0..cfg.layers.len()).map(|k| (0, k)).collect();
+    validate_loaded(cfg, &sources, &origin, ws)
+}
+
+/// As [`validate`] for a config read from several files (see
+/// [`crate::load`]): `sources[0]` is the main file, and `layer_origin[i]`
+/// says which file and position `cfg.layers[i]` came from. Every other
+/// table is in the main file.
+pub fn validate_loaded(
+    cfg: &Config,
+    sources: &[crate::load::Source],
+    layer_origin: &[(usize, usize)],
+    ws: &[(String, Option<String>)],
+) -> (Vec<String>, Vec<String>) {
+    let all: Vec<Lines> = sources.iter().map(|s| Lines::new(&s.text)).collect();
+    let names: Vec<&str> = sources.iter().map(|s| s.name.as_str()).collect();
+    let lines = &all[0];
+    let f = names[0];
     let mut out = Vec::new();
     let mut warn = Vec::new();
     let ok = cfg.allow_unknown_names;
+    let layer_origins = Origins {
+        lines: &all,
+        names: &names,
+        at: layer_origin,
+    };
     axis(
         &mut out,
         &mut warn,
         ok,
-        f,
-        &lines,
+        &layer_origins,
         "layer",
         "layer",
         &cfg.layers,
         ws,
     );
+    let group_origin: Vec<(usize, usize)> = (0..cfg.groups.len()).map(|k| (0, k)).collect();
+    let group_origins = Origins {
+        lines: &all,
+        names: &names,
+        at: &group_origin,
+    };
     axis(
         &mut out,
         &mut warn,
         ok,
-        f,
-        &lines,
+        &group_origins,
         "group",
         "group",
         &cfg.groups,
@@ -359,8 +415,8 @@ pub fn validate(
             }
         }
     }
-    module_patterns(&mut out, f, &lines, cfg);
-    forbids(&mut out, f, &lines, cfg);
+    module_patterns(&mut out, f, lines, cfg);
+    forbids(&mut out, f, lines, cfg);
     (out, warn)
 }
 
