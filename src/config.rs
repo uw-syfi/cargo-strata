@@ -14,6 +14,11 @@ pub struct Config {
     /// off; this reads the declared dependencies, which include them.
     #[serde(default = "yes")]
     pub check_optional: bool,
+    /// Report every `may_depend_on` entry (other than the entry's own name)
+    /// that no dependency uses (default false): a layer allowed to depend on
+    /// another although none of its crates does.
+    #[serde(default)]
+    pub report_unused_edges: bool,
     /// Do not reject names in the config that match no workspace crate or
     /// module (default false). For one config shared by checkouts whose
     /// member sets differ.

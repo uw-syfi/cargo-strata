@@ -478,12 +478,17 @@ pub fn locals(meta: &Metadata, cfg: &Config, root: &Path) -> BTreeMap<String, Lo
     out
 }
 
-pub fn check(meta: &Metadata, cfg: &Config, root: &Path) -> Vec<CrateViolation> {
+/// `(crate, dependency)` -> the key the crate's manifest renames it to.
+pub type Renames = std::collections::HashMap<(String, String), String>;
+
+/// The dependency edges of every member, with the renamed keys (for
+/// manifest lines). An optional dependency the resolve graph activates is
+/// not marked optional.
+pub fn edges(meta: &Metadata) -> (Vec<Edge>, Renames) {
     let active = activated(meta);
     let members: HashSet<_> = meta.workspace_members.iter().collect();
-    let locals = locals(meta, cfg, root);
     let mut edges = Vec::new();
-    let mut renames: std::collections::HashMap<(String, String), String> = Default::default();
+    let mut renames = Renames::default();
     for pkg in meta.packages.iter().filter(|p| members.contains(&p.id)) {
         for dep in &pkg.dependencies {
             if let Some(r) = &dep.rename {
@@ -505,6 +510,83 @@ pub fn check(meta: &Metadata, cfg: &Config, root: &Path) -> Vec<CrateViolation> 
             });
         }
     }
+    (edges, renames)
+}
+
+/// The `may_depend_on` entries some dependency uses: `(axis, from, to)` with
+/// `axis` `"layer"` or `"group"` and `from`, `to` entry names, for every
+/// edge from a member of `from` to a crate of `to` (`to` listed in `from`'s
+/// `may_depend_on`, `to != from`). An edge counts only if the axis judges it:
+/// its kind is checked (`check_dev`, `check_build`, `check_optional`) and,
+/// for a dev edge, the axis applies to dev edges (`layer_dev`, `group_dev`).
+pub fn used_entry_edges(
+    cfg: &Config,
+    locals: &BTreeMap<String, Local>,
+    edges: &[Edge],
+) -> HashSet<(&'static str, String, String)> {
+    let member = |axis: &[Layer], name: &str| {
+        let dir = locals.get(name).and_then(|l| l.dir.as_deref());
+        member_of(axis, name, dir)
+    };
+    let mut out = HashSet::new();
+    for e in edges {
+        match e.kind {
+            "dev" if !cfg.check_dev => continue,
+            "build" if !cfg.check_build => continue,
+            _ => {}
+        }
+        if e.optional && !cfg.check_optional || !locals.contains_key(&e.to) {
+            continue;
+        }
+        for (axis, what, on) in [
+            (&cfg.layers, "layer", e.kind != "dev" || cfg.layer_dev),
+            (&cfg.groups, "group", e.kind != "dev" || cfg.group_dev),
+        ] {
+            if !on {
+                continue;
+            }
+            let (Some(a), Some(b)) = (member(axis, &e.from), member(axis, &e.to)) else {
+                continue;
+            };
+            let (from, to) = (&axis[a.index], &axis[b.index]);
+            if from.name != to.name
+                && from
+                    .may_depend_on
+                    .as_ref()
+                    .is_some_and(|l| l.contains(&to.name))
+            {
+                out.insert((what, from.name.clone(), to.name.clone()));
+            }
+        }
+    }
+    out
+}
+
+/// The `may_depend_on` entries of `axis` (other than an entry's own name)
+/// that `used` does not hold: `(entry index, listed name)`, in config order.
+pub fn unused_entry_edges(
+    axis: &[Layer],
+    what: &str,
+    used: &HashSet<(&'static str, String, String)>,
+) -> Vec<(usize, String)> {
+    let mut out = Vec::new();
+    for (i, l) in axis.iter().enumerate() {
+        for dep in l.may_depend_on.iter().flatten() {
+            if *dep != l.name
+                && !used
+                    .iter()
+                    .any(|(w, f, t)| *w == what && *f == l.name && t == dep)
+            {
+                out.push((i, dep.clone()));
+            }
+        }
+    }
+    out
+}
+
+pub fn check(meta: &Metadata, cfg: &Config, root: &Path) -> Vec<CrateViolation> {
+    let locals = locals(meta, cfg, root);
+    let (edges, renames) = edges(meta);
     evaluate_local(cfg, &locals, &edges)
         .into_iter()
         .map(|(e, reason)| CrateViolation {
