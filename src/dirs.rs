@@ -198,6 +198,15 @@ pub fn show_captures(caps: &Captures) -> String {
         .join(", ")
 }
 
+/// `` `a`, `b-*` `` for messages.
+fn show_globs(globs: &[String]) -> String {
+    globs
+        .iter()
+        .map(|g| format!("`{g}`"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Pure evaluation. `edges` are (from, to, kind, optional) between any
 /// packages in `pkgs`; edges from packages not in `pkgs` never matter.
 pub fn evaluate(
@@ -231,6 +240,48 @@ pub fn evaluate(
                     ),
                 });
             }
+        }
+    }
+
+    // Names: a member of an entry with `names` matches one of them, and a
+    // crate matching an entry's `names` belongs to an entry whose `names` it
+    // matches (the same one, or another of its kind).
+    for p in pkgs.iter().filter(|p| p.member) {
+        for (axis, what) in [(&cfg.layers, "layer"), (&cfg.groups, "group")] {
+            let own = crate::axis::member_of(axis, &p.name, Some(&p.dir));
+            let own = own.map(|m| &axis[m.index]);
+            if own.is_some_and(|l| crate::axis::named(l, &p.name)) {
+                continue;
+            }
+            let held = match own {
+                Some(l) => format!("{what} `{}`", l.name),
+                None => format!("no {what}"),
+            };
+            let reason = match own.filter(|l| !l.names.is_empty()) {
+                Some(l) => format!(
+                    "{held} holds only crates named {}{}",
+                    show_globs(&l.names),
+                    if l.names_exclude.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" (not {})", show_globs(&l.names_exclude))
+                    }
+                ),
+                None => match axis.iter().find(|l| crate::axis::named(l, &p.name)) {
+                    Some(l) => format!(
+                        "is named like {what} `{}` ({}), but belongs to {held}",
+                        l.name,
+                        show_globs(&l.names)
+                    ),
+                    None => continue,
+                },
+            };
+            out.push(DirViolation {
+                krate: p.name.clone(),
+                manifest: p.manifest.clone(),
+                kind: "name",
+                reason,
+            });
         }
     }
 
