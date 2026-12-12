@@ -483,3 +483,31 @@ fn single_workspace_configs_unchanged() {
     );
     assert!(!text(&o).contains("lib/sdk"), "{}", text(&o));
 }
+
+#[test]
+fn unused_edges_judged_across_workspaces() {
+    let c = Checkout::new();
+    // `version -> sdk` is used only by the version workspaces, `examples ->
+    // sdk` only by the library workspace: the full run sees both.
+    c.config(&format!("report_unused_edges = true\n{CONFIG}"));
+    let o = c.run().unwrap();
+    assert_eq!(o.violations, 0, "{}", text(&o));
+
+    let planted = CONFIG.replace(
+        "may_depend_on = [\"sdk\", \"domain\", \"version\"]",
+        "may_depend_on = [\"sdk\", \"domain\", \"version\", \"examples\"]",
+    );
+    c.config(&format!("report_unused_edges = true\n{planted}"));
+    let o = c.run().unwrap();
+    let e = errors(&o, "unused-edge");
+    assert_eq!(e.len(), 1, "{}", text(&o));
+    assert!(
+        e[0].contains("strata.toml:")
+            && e[0].contains("group `version` may depend on `examples`, but no crate of `version` depends on a crate of `examples`"),
+        "{}",
+        e[0]
+    );
+    // One workspace of several sees part of the edges: not judged.
+    let o = c.run_one("versions/a/v1").unwrap();
+    assert!(errors(&o, "unused-edge").is_empty(), "{}", text(&o));
+}

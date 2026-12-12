@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.0
+
+### Rules
+
+* `report_unused_edges = true` at the top level: every `may_depend_on`
+  entry (other than the entry's own name) that no dependency uses is an
+  error (`error[unused-edge]`) naming the entry's line, in an included file
+  too. An allowance no crate needs lets a new cross-layer dependency in
+  without review; this keeps each list exactly the edges in use. The edges
+  counted are the ones the axis judges (kinds per `check_dev`,
+  `check_build`, `check_optional`; dev edges only with `layer_dev` or
+  `group_dev`), on both axes. With several `[[workspace]]`s only the full
+  run judges it.
+
+### API
+
+* `config::Config` gains `report_unused_edges`. `crates::edges` returns a
+  workspace's dependency edges; `crates::used_entry_edges` and
+  `crates::unused_entry_edges` compute the entries in use and the rest.
+
 ## 0.7.1
 
 ### Rules

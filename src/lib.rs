@@ -112,7 +112,7 @@ pub fn run_with(
         Some(d) if !d.as_os_str().is_empty() => d,
         _ => Path::new("."),
     })?;
-    let (root, targets) = targets(cfg, &cfg_dir, &lines, &cfg_name, manifest)?;
+    let (root, targets, complete) = targets(cfg, &cfg_dir, &lines, &cfg_name, manifest)?;
 
     let mut known: Vec<(String, Option<String>)> = Vec::new();
     for t in &targets {
@@ -139,6 +139,11 @@ pub fn run_with(
     for t in &targets {
         check_workspace(t, cfg, &root, &lines, &cfg_name, strict, &mut out)?;
     }
+    // Checking one of several workspaces sees only part of the edges; the
+    // full run judges unused entries.
+    if cfg.report_unused_edges && complete {
+        unused_edges(cfg, &loaded, &root, &targets, &mut out);
+    }
     if !VERUS_FEATURE && cfg.crates.iter().any(|r| r.verus) {
         out.warnings.push(
             "`verus = true` is set but cargo-strata was built without the `verus` feature; \
@@ -158,7 +163,7 @@ fn targets(
     lines: &validate::Lines,
     cfg_name: &str,
     manifest: Option<&Path>,
-) -> Result<(PathBuf, Vec<Target>), String> {
+) -> Result<(PathBuf, Vec<Target>, bool), String> {
     let mut reader = metadata::Reader::default();
     let explicit_root = cfg
         .root
@@ -187,6 +192,7 @@ fn targets(
                 dir,
                 path_deps: None,
             }],
+            true,
         ));
     }
     let root = explicit_root.unwrap_or_else(|| cfg_dir.to_path_buf());
@@ -254,6 +260,8 @@ fn targets(
     if !errors.is_empty() {
         return Err(errors.join("\n"));
     }
+    // Every workspace the config governs is checked (not one of several).
+    let complete = manifest.is_none() || matched.len() == 1;
     if let Some(m) = manifest {
         let meta = metadata::members(Some(m))?;
         let dir = dirs::rel_dir(&root, &canonical(meta.workspace_root.as_std_path())?);
@@ -289,7 +297,45 @@ fn targets(
             path_deps,
         });
     }
-    Ok((root, out))
+    Ok((root, out, complete))
+}
+
+/// `report_unused_edges`: every `may_depend_on` entry no dependency of any
+/// checked workspace uses, with its config line.
+fn unused_edges(
+    cfg: &config::Config,
+    loaded: &load::Loaded,
+    root: &Path,
+    targets: &[Target],
+    out: &mut Outcome,
+) {
+    let mut used = std::collections::HashSet::new();
+    for t in targets {
+        let locals = crates::locals(&t.meta, cfg, root);
+        let (edges, _) = crates::edges(&t.meta);
+        used.extend(crates::used_entry_edges(cfg, &locals, &edges));
+    }
+    let lines: Vec<validate::Lines> = loaded
+        .sources
+        .iter()
+        .map(|s| validate::Lines::new(&s.text))
+        .collect();
+    let group_origin: Vec<(usize, usize)> = (0..cfg.groups.len()).map(|k| (0, k)).collect();
+    for (axis, what, origin) in [
+        (&cfg.layers, "layer", &loaded.layer_origin),
+        (&cfg.groups, "group", &group_origin),
+    ] {
+        for (i, dep) in crates::unused_entry_edges(axis, what, &used) {
+            let (s, k) = origin[i];
+            let line = lines[s].item_line(lines[s].nth(what, k), "may_depend_on", &dep);
+            out.lines.push(format!(
+                "error[unused-edge]: {}:{line}: {what} `{name}` may depend on `{dep}`, but no crate of `{name}` depends on a crate of `{dep}`; delete the entry",
+                loaded.sources[s].name,
+                name = axis[i].name
+            ));
+            out.violations += 1;
+        }
+    }
 }
 
 /// Every rule over one workspace, appended to `out`.
