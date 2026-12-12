@@ -332,6 +332,14 @@ pub struct Layer {
     /// or live under `dir`, so a later entry can hold them instead.
     #[serde(default)]
     pub exclude: Vec<String>,
+    /// Crate-name globs naming this entry's kind of crate: every member must
+    /// match one, and a crate that matches one (on this axis) must belong to
+    /// an entry whose `names` it matches. Empty: no naming rule.
+    #[serde(default)]
+    pub names: Vec<String>,
+    /// Crate-name globs carved out of `names`.
+    #[serde(default)]
+    pub names_exclude: Vec<String>,
 }
 
 #[derive(Debug, Deserialize, Clone, Default)]

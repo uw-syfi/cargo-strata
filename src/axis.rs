@@ -38,6 +38,13 @@ pub fn holds_unexcluded(l: &Layer, name: &str, dir: Option<&str>) -> Option<Capt
     }
 }
 
+/// Whether crate `name` matches the `names` of entry `l`, after
+/// `names_exclude`. False for an entry without `names`.
+pub fn named(l: &Layer, name: &str) -> bool {
+    l.names.iter().any(|g| glob_match(g, name))
+        && !l.names_exclude.iter().any(|g| glob_match(g, name))
+}
+
 /// The first entry of `axis` that holds the crate.
 pub fn member_of(axis: &[Layer], name: &str, dir: Option<&str>) -> Option<Membership> {
     axis.iter()

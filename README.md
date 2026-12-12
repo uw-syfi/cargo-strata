@@ -145,7 +145,7 @@ error[path-dep]: versions/a/v1/lib/Cargo.toml: `a-v1-lib` has a path dependency 
 
 ```yaml
 - uses: dtolnay/rust-toolchain@stable
-- run: cargo install cargo-strata --version 0.7.0 --locked
+- run: cargo install cargo-strata --version 0.7.1 --locked
 - run: cargo strata check
 ```
 
@@ -246,6 +246,7 @@ example framework/plugin/deploy) checked the same way as layers.
 | `external_build` | Apply `external_allow` and `external_deny` to build dependencies too (default false: normal only) |
 | `dir` | Directory pattern (root-relative) every member crate of this layer/group must live in or under (`error[placement]`); without `crates`, membership itself. See below |
 | `exclude` | Crate-name globs this layer/group does not hold, though they match `crates` or live under `dir`; a later entry may hold them. Each must match a crate the entry would otherwise hold |
+| `names`, `names_exclude` | Crate-name globs naming the entry's kind of crate, minus those matching `names_exclude`. Every member must match, and a crate that matches belongs to an entry on the same axis whose `names` it matches (`error[name]`). See below |
 
 Only edges between two crates that both belong to the axis are compared.
 Ordered layers cannot express a matrix (a mediator may use a proposer, a
@@ -281,6 +282,31 @@ and `exclude = ["*-root"]` on `version`, a `root` entry with
 and may use what the rest of the version may not. A new domain's root joins
 `root` with no config edit. With `allow_unknown_names` off, an `exclude`
 glob that matches no crate the entry would hold is a configuration error.
+
+`names` ties a crate's name to where it sits, both ways. With
+
+```toml
+[[layer]]
+name = "plugins"
+dir = "plugins"
+names = ["acme-kernel", "acme-kernel-*"]
+names_exclude = ["*-ffi"]
+```
+
+a crate under `plugins/` named `acme-tool` is refused (the layer holds only
+crates with its names), and so is `acme-kernel-x` in a `tests` layer or in no
+layer at all (named like `plugins`, held elsewhere). `acme-kernel-ffi` may sit
+anywhere but `plugins/`. Several entries may list the same names (a sub-layer
+carved out with `exclude`); a matching crate may belong to any of them.
+Membership is unchanged: `names` only judges, it never places a crate. A
+`names` or `names_exclude` entry that is not a glob, and `names_exclude`
+without `names`, are configuration errors. A name glob need not match any
+crate, since a kind may have none yet.
+
+```
+error[name]: plugins/tool/Cargo.toml: `acme-tool` layer `plugins` holds only crates named `acme-kernel`, `acme-kernel-*` (not `*-ffi`)
+error[name]: tests/hw/Cargo.toml: `acme-kernel-hw` is named like layer `plugins` (`acme-kernel`, `acme-kernel-*`), but belongs to layer `tests`
+```
 
 ### Splitting layers across files
 
@@ -704,6 +730,10 @@ testing without `cargo metadata` or the file system.
   re-exports, raw identifiers, nested modules, lifetimes; specificity,
   ambiguity and malformed patterns; and every pair of rules over ten
   patterns against an oracle written from this document.
+* `tests/names.rs`: `names` on layers and groups: a negative control for
+  each half of the rule and the carve-out, shared names, an oracle written
+  from this document, and the run end to end with the names in an included
+  file, plus each configuration error with its line.
 * `tests/prop_dir_axes.rs`: directory patterns against a segment-wise
   oracle (`contains`, `matches`, `substitute`), and layers and groups held by
   captured directories (members and path packages, explicit and ordered) against

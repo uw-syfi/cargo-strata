@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.1
+
+### Rules
+
+* `names` and `names_exclude` on a layer or group: crate-name globs naming
+  the entry's kind of crate. Every member must match one (after
+  `names_exclude`), and a crate that matches an entry's `names` must belong
+  to an entry on the same axis whose `names` it matches (`error[name]`). A
+  directory of plugins can then require plugin names, and a plugin-named
+  crate placed anywhere else is refused, in an included layer file. An entry
+  that is not a glob, and `names_exclude` without `names`, are configuration
+  errors.
+
+### API
+
+* `config::Layer` gains `names` and `names_exclude`; `axis::named` tests a
+  name against them.
+
 ## 0.7.0
 
 ### Config

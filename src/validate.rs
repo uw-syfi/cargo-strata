@@ -208,6 +208,24 @@ fn axis(
                 }
             }
         }
+        for (key, list) in [("names", &l.names), ("names_exclude", &l.names_exclude)] {
+            for g in list {
+                if let Err(e) = glob::Pattern::new(g) {
+                    out.push(format!(
+                        "{f}:{}: {what} `{}`: `{key}` entry `{g}` is not a glob: {e}",
+                        at(i, key, g),
+                        l.name
+                    ));
+                }
+            }
+        }
+        if l.names.is_empty() && !l.names_exclude.is_empty() {
+            out.push(format!(
+                "{f}:{}: {what} `{}`: `names_exclude` without `names`",
+                key_line(i, "names_exclude"),
+                l.name
+            ));
+        }
         for g in l.exclude.iter().filter(|_| !unknown_ok) {
             if !ws.iter().any(|(n, dir)| {
                 glob_match(g, n) && holds_unexcluded(l, n, dir.as_deref()).is_some()
