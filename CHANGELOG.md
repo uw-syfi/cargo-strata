@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.0
+
+### Config
+
+* `include = ["strata.d"]` at the top level: files and directories,
+  relative to the config file, holding more `[[layer]]` entries. A directory
+  contributes every `*.toml` file in it, sorted by name. Layers merge in
+  order: the main file's own, then each include. An included file may hold
+  only `[[layer]]` entries, a missing path is an error, and a layer name
+  defined twice where an included file is involved is refused naming both
+  places. Layer diagnostics give the file each layer came from. A config
+  without `include` behaves as before.
+
+### API
+
+* `config::Config` gains `include`. New `load::load` reads a config with its
+  includes; `validate::validate_loaded` validates it with each layer's file.
+
 ## 0.6.0
 
 ### Rules
