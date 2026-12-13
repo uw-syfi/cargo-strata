@@ -14,6 +14,13 @@ pub struct Config {
     /// off; this reads the declared dependencies, which include them.
     #[serde(default = "yes")]
     pub check_optional: bool,
+    /// Features (`crate/feature`) only dev-dependencies may enable: test
+    /// support that must never compile into a normal build. No normal, build
+    /// or optional dependency may enable one, directly or through one of its
+    /// own features, and a crate's feature may forward to one only when that
+    /// feature is listed too.
+    #[serde(default)]
+    pub dev_only_features: Vec<String>,
     /// Report every `may_depend_on` entry (other than the entry's own name)
     /// that no dependency uses (default false): a layer allowed to depend on
     /// another although none of its crates does.

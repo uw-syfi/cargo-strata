@@ -3,6 +3,7 @@ pub mod config;
 pub mod crates;
 pub mod dirs;
 pub mod facts;
+pub mod features;
 pub mod init;
 pub mod lints;
 pub mod load;
@@ -363,6 +364,23 @@ fn check_workspace(
         out.lines.push(format!(
             "error[crate]: {loc}: `{}` -> `{}` ({} dependency): {}",
             v.from, v.to, v.kind, v.reason
+        ));
+        out.violations += 1;
+    }
+
+    let bad = features::validate(
+        &cfg.dev_only_features,
+        meta,
+        cfg.allow_unknown_names || !cfg.workspaces.is_empty(),
+    );
+    if !bad.is_empty() {
+        return Err(bad.join("\n"));
+    }
+    for v in features::check(meta, &features::parse(&cfg.dev_only_features)) {
+        out.lines.push(format!(
+            "error[dev-only-feature]: {}: {}",
+            rel(&v.manifest),
+            v.msg
         ));
         out.violations += 1;
     }
