@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.9.0
+
+### Rules
+
+* `dev_only_features = ["crate/feature", ...]` at the top level: features
+  only dev-dependencies may enable (test support that must never compile
+  into a normal build). A normal, build or optional dependency that enables
+  one, in its `features` list or by keeping default features on when the
+  feature is a default, is an error (`error[dev-only-feature]`) naming the
+  manifest; so is a crate feature that forwards to one (`"c/f"` or
+  `"c?/f"`) unless that feature is listed too. An entry that is not
+  `crate/feature`, or names a missing local crate or feature, is a config
+  error (unless `allow_unknown_names`, or with several `[[workspace]]`s).
+
+### API
+
+* `config::Config` gains `dev_only_features`; the new module `features`
+  holds `parse`, `validate` and `check`.
+
 ## 0.8.0
 
 ### Rules

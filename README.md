@@ -218,6 +218,7 @@ All tables reject unknown keys.
 | `check_dev` | false | Check dev-dependency edges |
 | `check_build` | true | Check build-dependency edges |
 | `check_optional` | true | Check optional (feature-gated) dependencies. `cargo metadata`'s resolve graph omits optional deps whose feature is off; strata reads declared dependencies |
+| `dev_only_features` | [] | Features (`crate/feature`) only dev-dependencies may enable. A normal, build or optional dependency enabling one (in `features`, or by default features when it is a default) is `error[dev-only-feature]`; so is a crate feature forwarding to one (`c/f`, `c?/f`) unless that feature is listed too. Unknown entries are config errors |
 | `report_unused_edges` | false | Report every `may_depend_on` entry (other than the entry's own name) that no dependency uses: no crate of the layer or group depends on a crate of the named one (`error[unused-edge]` with the entry's config line). The edges counted are the ones the axis judges: kinds per `check_dev`/`check_build`/`check_optional`, dev edges only with `layer_dev`/`group_dev`. With several `[[workspace]]`s the full run judges it (an entry may be used in any workspace); a run on one of them does not |
 | `layer_dev` | false | Apply the layer axis to dev edges |
 | `group_dev` | true | Apply the group axis to dev edges (when `check_dev`) |
