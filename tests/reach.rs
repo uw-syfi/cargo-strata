@@ -79,7 +79,12 @@ fn unreachable_crate_is_reported() {
     let o = run(w.path()).unwrap();
     let f = found(&o);
     assert_eq!(f.len(), 1, "{f:?}");
-    assert!(f[0].starts_with("error[unreachable]: lib/c/Cargo.toml: `c` is reachable from no root (`app`)"), "{f:?}");
+    assert!(
+        f[0].starts_with(
+            "error[unreachable]: lib/c/Cargo.toml: `c` is reachable from no root (`app`)"
+        ),
+        "{f:?}"
+    );
     assert!(f[0].contains("reach.d/c.toml"), "{f:?}");
     assert_eq!(o.violations, 1);
 }
@@ -139,22 +144,55 @@ fn exemption_of_missing_crate_is_stale() {
     entry(w.path(), "gone", FUTURE);
     let f = found(&run(w.path()).unwrap());
     assert_eq!(f.len(), 1, "{f:?}");
-    assert!(f[0].starts_with("error[reach-stale]: reach.d/gone.toml: crate `gone` is not a workspace member"), "{f:?}");
+    assert!(
+        f[0].starts_with(
+            "error[reach-stale]: reach.d/gone.toml: crate `gone` is not a workspace member"
+        ),
+        "{f:?}"
+    );
 }
 
 #[test]
 fn malformed_exemptions_are_errors() {
     let w = workspace(A, REACH);
-    write(w.path(), "reach.d/c.toml", "crate = \"b\"\nowner = \"x\"\nexpires = \"2999-01-01T00:00Z\"\nreason = \"r\"\n");
-    write(w.path(), "reach.d/d.toml", "crate = \"d\"\nowner = \"x\"\nexpires = \"2999-01-01\"\nreason = \"r\"\n");
-    write(w.path(), "reach.d/e.toml", "crate = \"e\"\nexpires = \"2999-01-01T00:00Z\"\nreason = \"r\"\n");
+    write(
+        w.path(),
+        "reach.d/c.toml",
+        "crate = \"b\"\nowner = \"x\"\nexpires = \"2999-01-01T00:00Z\"\nreason = \"r\"\n",
+    );
+    write(
+        w.path(),
+        "reach.d/d.toml",
+        "crate = \"d\"\nowner = \"x\"\nexpires = \"2999-01-01\"\nreason = \"r\"\n",
+    );
+    write(
+        w.path(),
+        "reach.d/e.toml",
+        "crate = \"e\"\nexpires = \"2999-01-01T00:00Z\"\nreason = \"r\"\n",
+    );
     let o = run(w.path()).unwrap();
     let f = found(&o);
-    assert!(f.iter().any(|l| l.contains("reach.d/c.toml: names crate `b`; the file must be `b.toml`")), "{f:?}");
-    assert!(f.iter().any(|l| l.starts_with("error[reach-entry]: reach.d/d.toml: expires:")), "{f:?}");
-    assert!(f.iter().any(|l| l.starts_with("error[reach-entry]: reach.d/e.toml: not an exemption")), "{f:?}");
+    assert!(
+        f.iter()
+            .any(|l| l.contains("reach.d/c.toml: names crate `b`; the file must be `b.toml`")),
+        "{f:?}"
+    );
+    assert!(
+        f.iter()
+            .any(|l| l.starts_with("error[reach-entry]: reach.d/d.toml: expires:")),
+        "{f:?}"
+    );
+    assert!(
+        f.iter()
+            .any(|l| l.starts_with("error[reach-entry]: reach.d/e.toml: not an exemption")),
+        "{f:?}"
+    );
     // `c` stays unexempt: its file names another crate.
-    assert!(f.iter().any(|l| l.starts_with("error[unreachable]: lib/c/Cargo.toml")), "{f:?}");
+    assert!(
+        f.iter()
+            .any(|l| l.starts_with("error[unreachable]: lib/c/Cargo.toml")),
+        "{f:?}"
+    );
     assert_eq!(o.errors, 3);
 }
 
@@ -169,6 +207,12 @@ fn excluded_crate_is_not_judged() {
 fn unknown_root_or_dir_is_a_config_error() {
     let cfg = "[reach]\nroots = [\"nope\"]\ndirs = [\"lib\", \"none\"]\n";
     let e = run(workspace(A, cfg).path()).unwrap_err();
-    assert!(e.contains("[reach] root `nope` matches no workspace member"), "{e}");
-    assert!(e.contains("[reach] dir `none` holds no workspace member"), "{e}");
+    assert!(
+        e.contains("[reach] root `nope` matches no workspace member"),
+        "{e}"
+    );
+    assert!(
+        e.contains("[reach] dir `none` holds no workspace member"),
+        "{e}"
+    );
 }
