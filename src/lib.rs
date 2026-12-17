@@ -9,6 +9,7 @@ pub mod lints;
 pub mod load;
 pub mod metadata;
 pub mod modules;
+pub mod reach;
 pub mod resolve;
 pub mod scan;
 pub mod surface;
@@ -130,8 +131,20 @@ pub fn run_with(
         allow_unknown_names: cfg.allow_unknown_names || one_of_several,
         ..cfg.clone()
     };
-    let (bad, config_warnings) =
+    let (mut bad, config_warnings) =
         validate::validate_loaded(&judged, &loaded.sources, &loaded.layer_origin, &known);
+    let mut all_locals = std::collections::BTreeMap::new();
+    for t in &targets {
+        all_locals.extend(crates::locals(&t.meta, cfg, &root));
+    }
+    if let Some(r) = &cfg.reach {
+        bad.extend(reach::validate(
+            r,
+            &all_locals,
+            judged.allow_unknown_names,
+            &cfg_name,
+        ));
+    }
     if !bad.is_empty() {
         return Err(bad.join("\n"));
     }
@@ -144,6 +157,37 @@ pub fn run_with(
     // full run judges unused entries.
     if cfg.report_unused_edges && complete {
         unused_edges(cfg, &loaded, &root, &targets, &mut out);
+    }
+    // Checking one of several workspaces sees only part of the graph; the
+    // full run judges reachability.
+    if let Some(r) = cfg.reach.as_ref().filter(|_| complete) {
+        let mut edges = Vec::new();
+        for t in &targets {
+            edges.extend(crates::edges(&t.meta).0);
+        }
+        let allow_dir = r.allow_dir.as_ref().map(|d| cfg_dir.join(d));
+        let show = |p: &str| -> String {
+            Path::new(p)
+                .strip_prefix(&root)
+                .map(|r| r.display().to_string())
+                .unwrap_or_else(|_| p.to_string())
+        };
+        for f in reach::check(
+            cfg,
+            r,
+            &all_locals,
+            &edges,
+            allow_dir.as_deref(),
+            reach::now(),
+        ) {
+            out.lines
+                .push(format!("error[{}]: {}: {}", f.kind, show(&f.at), f.msg));
+            if f.kind == "reach-entry" {
+                out.errors += 1;
+            } else {
+                out.violations += 1;
+            }
+        }
     }
     if !VERUS_FEATURE && cfg.crates.iter().any(|r| r.verus) {
         out.warnings.push(
