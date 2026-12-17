@@ -98,6 +98,33 @@ pub struct Config {
     /// Token patterns and attributes allowed only in listed files.
     #[serde(default, rename = "forbid")]
     pub forbids: Vec<Forbid>,
+    /// Crates that some root crate's build must reach (`[reach]`).
+    pub reach: Option<Reach>,
+}
+
+/// `[reach]`: every member living in or under one of `dirs` must be
+/// reachable from a `roots` crate through normal and build dependencies
+/// (optional ones too while `check_optional` holds; never dev), or be named
+/// by an exemption file in `allow_dir`. A library nothing ships is dead code
+/// or a second copy of something a root re-implements.
+#[derive(Debug, Deserialize, Clone, Default)]
+#[serde(deny_unknown_fields)]
+pub struct Reach {
+    /// Crate-name globs of the root crates (the shipped binaries).
+    pub roots: Vec<String>,
+    /// Directories (relative to `root`, `/`-separated): every member living
+    /// in or under one must be reachable.
+    pub dirs: Vec<String>,
+    /// Crate-name globs carved out of `dirs`.
+    #[serde(default)]
+    pub exclude: Vec<String>,
+    /// Directory (relative to the config file's directory) of exemptions:
+    /// one `<crate>.toml` file per unreachable crate, with `crate`, `owner`,
+    /// `expires` (RFC 3339 with an offset) and `reason`. An expired entry
+    /// is an error, and so is a stale one (its crate is reachable, or no
+    /// longer a member under `dirs`), so the list only shrinks. A missing
+    /// directory holds no exemptions.
+    pub allow_dir: Option<String>,
 }
 
 /// A `[[workspace]]` entry: the workspaces whose root directory matches

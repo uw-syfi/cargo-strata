@@ -310,6 +310,43 @@ error[name]: plugins/tool/Cargo.toml: `acme-tool` layer `plugins` holds only cra
 error[name]: tests/hw/Cargo.toml: `acme-kernel-hw` is named like layer `plugins` (`acme-kernel`, `acme-kernel-*`), but belongs to layer `tests`
 ```
 
+### `[reach]`
+
+Every member living in or under one of `dirs` must be reachable from a
+`roots` crate (the shipped binaries) through normal and build dependencies,
+or carry an exemption. A library no shipped build reaches is dead code, or a
+second copy of something a root re-implements.
+
+```toml
+[reach]
+roots = ["my-server"]          # crate-name globs
+dirs = ["libs", "plugins"]     # directories relative to `root`
+exclude = []                   # crate-name globs carved out of `dirs`
+allow_dir = "strata.reach.d"   # relative to the config file
+```
+
+| Key | Meaning |
+| --- | --- |
+| `roots` | Crate-name globs of the root crates. Each must match a member |
+| `dirs` | Members living in or under these directories are judged (roots excepted). Each must hold a member |
+| `exclude` | Crate-name globs not judged |
+| `allow_dir` | One exemption file per unreachable crate, named `<crate>.toml`: `crate`, `owner`, `expires` (RFC 3339 with an offset, like `2026-12-18T18:00-08:00`) and `reason` |
+
+Edges counted: normal and build (optional ones too while `check_optional`
+holds), never dev. Findings:
+
+* `error[unreachable]`: a judged crate no root reaches and no exemption names.
+* `error[reach-expired]`: an exemption whose `expires` is now or past.
+* `error[reach-stale]`: an exemption whose crate is reachable now, or is no
+  longer a judged member (deleted, moved or excluded): delete the file. So
+  the exemption list only shrinks.
+* `error[reach-entry]` (exit 2): a file that does not parse, lacks a field,
+  has an empty `owner` or `reason`, a bad time, or a name other than
+  `<crate>.toml`.
+
+With several `[[workspace]]`s the full run judges reachability over all of
+them; a run on one of them does not.
+
 ### Splitting layers across files
 
 A config with many layers can keep one file per layer, so that adding a

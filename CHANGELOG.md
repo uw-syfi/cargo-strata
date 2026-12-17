@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.10.0
+
+### Rules
+
+* `[reach]` with `roots`, `dirs`, `exclude` and `allow_dir`: every member
+  in or under `dirs` must be reachable from a root crate through normal and
+  build dependencies (`error[unreachable]`), or be named by a dated
+  exemption file `<allow_dir>/<crate>.toml` (`crate`, `owner`, `expires`,
+  `reason`). An expired exemption is `error[reach-expired]`; one whose crate
+  is reachable or gone is `error[reach-stale]`; a malformed one is
+  `error[reach-entry]`.
+
+### API
+
+* `config::Config` gains `reach: Option<config::Reach>`; the new module
+  `reach` holds `reachable`, `parse_time`, `validate` and `check`.
+
 ## 0.9.0
 
 ### Rules
