@@ -122,7 +122,8 @@ pub struct Reach {
     /// one `<crate>.toml` file per unreachable crate, with `crate`, `owner`,
     /// `expires` (RFC 3339 with an offset) and `reason`. An expired entry
     /// is an error, and so is a stale one (its crate is reachable, or no
-    /// longer a member under `dirs`), so the list only shrinks.
+    /// longer a member under `dirs`), so the list only shrinks. A missing
+    /// directory holds no exemptions.
     pub allow_dir: Option<String>,
 }
 

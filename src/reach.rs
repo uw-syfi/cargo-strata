@@ -55,7 +55,8 @@ pub fn reachable(roots: &[String], edges: &[Edge], optional_counts: bool) -> BTr
 /// Seconds since the Unix epoch of an RFC 3339 time with an explicit offset
 /// (`2026-12-18T18:00-08:00`, seconds optional, `Z` for UTC).
 pub fn parse_time(s: &str) -> Result<i64, String> {
-    let bad = || format!("`{s}` is not an RFC 3339 time with an offset (like 2026-12-18T18:00-08:00)");
+    let bad =
+        || format!("`{s}` is not an RFC 3339 time with an offset (like 2026-12-18T18:00-08:00)");
     let (date, rest) = s.split_once('T').ok_or_else(bad)?;
     let (clock, off) = match rest.strip_suffix('Z') {
         Some(c) => (c, 0i64),
@@ -64,7 +65,10 @@ pub fn parse_time(s: &str) -> Result<i64, String> {
             let (c, o) = rest.split_at(i);
             let sign = if o.starts_with('-') { -1 } else { 1 };
             let (oh, om) = o[1..].split_once(':').ok_or_else(bad)?;
-            let (oh, om) = (num(oh, 2, 0, 23).ok_or_else(bad)?, num(om, 2, 0, 59).ok_or_else(bad)?);
+            let (oh, om) = (
+                num(oh, 2, 0, 23).ok_or_else(bad)?,
+                num(om, 2, 0, 59).ok_or_else(bad)?,
+            );
             (c, sign * (oh * 3600 + om * 60))
         }
     };
@@ -76,7 +80,8 @@ pub fn parse_time(s: &str) -> Result<i64, String> {
     let y = num(d[0], 4, 1970, 9999).ok_or_else(bad)?;
     let mo = num(d[1], 2, 1, 12).ok_or_else(bad)?;
     let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
-    let mdays = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let feb = if leap { 29 } else { 28 };
+    let mdays = [31, feb, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
     let da = num(d[2], 2, 1, mdays[(mo - 1) as usize]).ok_or_else(bad)?;
     let h = num(t[0], 2, 0, 23).ok_or_else(bad)?;
     let mi = num(t[1], 2, 0, 59).ok_or_else(bad)?;
@@ -133,12 +138,16 @@ pub fn validate(
     let members = || locals.iter().filter(|(_, l)| l.member);
     for g in &r.roots {
         if !members().any(|(n, _)| glob_match(g, n)) {
-            bad.push(format!("{cfg_name}: [reach] root `{g}` matches no workspace member"));
+            bad.push(format!(
+                "{cfg_name}: [reach] root `{g}` matches no workspace member"
+            ));
         }
     }
     for d in &r.dirs {
         if !members().any(|(_, l)| l.dir.as_deref().is_some_and(|x| is_under(x, d))) {
-            bad.push(format!("{cfg_name}: [reach] dir `{d}` holds no workspace member"));
+            bad.push(format!(
+                "{cfg_name}: [reach] dir `{d}` holds no workspace member"
+            ));
         }
     }
     bad
@@ -187,6 +196,8 @@ pub fn check(
                 .filter_map(|e| e.ok().map(|e| e.path()))
                 .filter(|p| p.extension().is_some_and(|x| x == "toml"))
                 .collect(),
+            // No directory: no exemptions (git drops it with its last file).
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
             Err(e) => {
                 out.push(Finding {
                     kind: "reach-entry",
