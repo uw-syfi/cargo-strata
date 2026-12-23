@@ -109,17 +109,30 @@ const BARE: &[(&str, &str, &[&str])] = &[
 
 /// One crate per tier plus one planted edge `from -> to` (directories).
 fn planted(from: &str, to: &str) -> String {
-    let mut crates: Vec<(&str, &str, Vec<&str>)> =
-        BARE.iter().map(|(d, n, deps)| (*d, *n, deps.to_vec())).collect();
-    crates.iter_mut().find(|(d, _, _)| *d == from).unwrap().2.push(to);
-    let refs: Vec<(&str, &str, &[&str])> =
-        crates.iter().map(|(d, n, deps)| (*d, *n, deps.as_slice())).collect();
+    let mut crates: Vec<(&str, &str, Vec<&str>)> = BARE
+        .iter()
+        .map(|(d, n, deps)| (*d, *n, deps.to_vec()))
+        .collect();
+    crates
+        .iter_mut()
+        .find(|(d, _, _)| *d == from)
+        .unwrap()
+        .2
+        .push(to);
+    let refs: Vec<(&str, &str, &[&str])> = crates
+        .iter()
+        .map(|(d, n, deps)| (*d, *n, deps.as_slice()))
+        .collect();
     lines(TIERS, &refs)
 }
 
 #[test]
 fn core_never_depends_on_a_tier_above() {
-    for (dir, name) in [("std/engine/e", "e"), ("std/kind/k", "k"), ("engines/r", "r")] {
+    for (dir, name) in [
+        ("std/engine/e", "e"),
+        ("std/kind/k", "k"),
+        ("engines/r", "r"),
+    ] {
         let e = planted("core/c", dir);
         assert!(
             e.contains(&format!(
@@ -146,8 +159,15 @@ fn the_carved_out_directory_is_not_the_kind_tier() {
     // std/engine/e lives under `std/*` too: without the carve-out the two
     // entries would overlap.
     let o = run(TIERS, FULL).unwrap();
-    assert!(!o.lines.iter().any(|l| l.contains("overlapping")), "{:?}", o.lines);
-    let e = lines(&TIERS.replace("exclude_dirs = [\"std/engine\"]\n", ""), FULL);
+    assert!(
+        !o.lines.iter().any(|l| l.contains("overlapping")),
+        "{:?}",
+        o.lines
+    );
+    let e = lines(
+        &TIERS.replace("exclude_dirs = [\"std/engine\"]\n", ""),
+        FULL,
+    );
     assert!(
         e.contains("crate `e` is in groups `std/engine`") && e.contains("overlapping groups"),
         "{e}"
@@ -178,16 +198,24 @@ fn allow_empty_also_admits_crates_and_exclude_globs_that_match_nothing() {
     let cfg = "[[group]]\nname = \"later\"\ncrates = [\"later-*\"]\nexclude = [\"later-x\"]\nallow_empty = true\n";
     let o = run(cfg, &[("core/c", "c", &[])]).unwrap();
     assert_eq!(o.violations + o.errors, 0, "{:?}", o.lines);
-    let e = lines(&cfg.replace("allow_empty = true\n", ""), &[("core/c", "c", &[])]);
+    let e = lines(
+        &cfg.replace("allow_empty = true\n", ""),
+        &[("core/c", "c", &[])],
+    );
     assert!(e.contains("`later-*` matches no workspace crate"), "{e}");
-    assert!(e.contains("`exclude` entry `later-x` matches no crate"), "{e}");
+    assert!(
+        e.contains("`exclude` entry `later-x` matches no crate"),
+        "{e}"
+    );
 }
 
 #[test]
 fn a_malformed_carve_out_names_its_line() {
     let e = lines(&TIERS.replace("[\"std/engine\"]", "[\"std/**\"]"), FULL);
     assert!(
-        e.contains(":14: group `std/kind`: `exclude_dirs` entry `std/**` is not a directory pattern"),
+        e.contains(
+            ":14: group `std/kind`: `exclude_dirs` entry `std/**` is not a directory pattern"
+        ),
         "{e}"
     );
 }
@@ -214,7 +242,9 @@ fn a_layer_carves_out_a_directory_too() {
         ],
     );
     assert!(
-        e.contains("`k` -> `e` (normal dependency): layer `kind` may not depend on higher layer `block`"),
+        e.contains(
+            "`k` -> `e` (normal dependency): layer `kind` may not depend on higher layer `block`"
+        ),
         "{e}"
     );
 }
