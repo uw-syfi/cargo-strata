@@ -251,50 +251,38 @@ fn a_layer_carves_out_a_directory_too() {
 
 #[test]
 fn a_group_denies_an_external_crate() {
-    // Coral's engine roots: a composition root has no Verus dependency. A non-member path package counts as an
-    // external crate here (no `path_packages`).
+    // Coral's engine roots: a composition root has no Verus dependency. A path package outside the workspace counts
+    // as an external crate here (no `path_packages`); it lives outside the workspace directory, since a path
+    // dependency inside it would join the workspace.
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
-    // The external crate lives outside the workspace directory (a path dependency inside it would join the workspace).
     let ext = tempfile::tempdir().unwrap();
     let vstd = ext.path().join("vstd");
-    std::fs::create_dir_all(vstd.join("src")).unwrap();
-    let w = |rel: &str, text: &str| {
-        let p = root.join(rel);
+    let w = |p: &std::path::Path, text: &str| {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         std::fs::write(p, text).unwrap();
     };
-    w(
-        "Cargo.toml",
-        "[workspace]\nmembers = [\"core/c\", \"engines/r\"]\nresolver = \"2\"\n",
-    );
     let pkg = |n: &str, deps: &str| {
         format!(
             "[package]\nname = \"{n}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[dependencies]\n{deps}"
         )
     };
+    let dep = format!("vstd = {{ path = {:?} }}\n", vstd.to_str().unwrap());
+    w(&vstd.join("Cargo.toml"), &pkg("vstd", ""));
+    w(&vstd.join("src/lib.rs"), "");
     w(
-        "ext/vstd/Cargo.toml",
-        &format!("{}\n[workspace]\n", pkg("vstd", "")),
+        &root.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"core/c\", \"engines/r\"]\nresolver = \"2\"\n",
     );
-    w("ext/vstd/src/lib.rs", "");
+    w(&root.join("core/c/Cargo.toml"), &pkg("c", &dep));
+    w(&root.join("core/c/src/lib.rs"), "");
+    let rdeps = format!("c = {{ path = \"../../core/c\" }}\n{dep}");
+    w(&root.join("engines/r/Cargo.toml"), &pkg("r", &rdeps));
+    w(&root.join("engines/r/src/lib.rs"), "");
     w(
-        "core/c/Cargo.toml",
-        &pkg("c", "vstd = { path = \"../../ext/vstd\" }\n"),
-    );
-    w("core/c/src/lib.rs", "");
-    w(
-        "engines/r/Cargo.toml",
-        &pkg(
-            "r",
-            "c = { path = \"../../core/c\" }\nvstd = { path = \"../../ext/vstd\" }\n",
-        ),
-    );
-    w("engines/r/src/lib.rs", "");
-    w(
-        "strata.toml",
-        "[[group]]\nname = \"core\"\ndir = \"core\"\n\n[[group]]\nname = \"engines\"\ndir = \"engines/{root}\"\n\
-         external_deny = [\"vstd\"]\n",
+        &root.join("strata.toml"),
+        "[[group]]\nname = \"core\"\ndir = \"core\"\n\n[[group]]\nname = \"engines\"\n\
+         dir = \"engines/{root}\"\nexternal_deny = [\"vstd\"]\n",
     );
     let o = cargo_strata::run(Some(&root.join("Cargo.toml")), None).unwrap();
     let got = o.lines.join("\n");
