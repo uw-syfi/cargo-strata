@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0
+
+### Rules
+
+* `dir` and `exclude_dirs` on a `[[crate]]` rule: the rule applies only to the crates matching `name` that live in or
+  under `dir`, minus `exclude_dirs` (the layer `dir` syntax). Only `deny_reach` may be set beside `dir`, so a reach
+  rule can name a place instead of a crate list: a crate added there is judged with no config edit. A `deny_reach`
+  finding of such a rule names its `dir`. Config errors: another key beside `dir`, no `deny_reach`, `exclude_dirs`
+  without `dir`, a malformed pattern, and a rule that selects no crate.
+
 ## 0.12.0
 
 ### Rules

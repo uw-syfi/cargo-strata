@@ -398,6 +398,14 @@ pub struct Layer {
 pub struct CrateRule {
     /// Crate-name glob this rule applies to.
     pub name: String,
+    /// Directory pattern (the `dir` syntax of layers): the rule applies only
+    /// to crates matching `name` that live in or under it, minus
+    /// `exclude_dirs`. Only `deny_reach` may be set beside it.
+    #[serde(default)]
+    pub dir: Option<String>,
+    /// Directory patterns carved out of `dir`.
+    #[serde(default)]
+    pub exclude_dirs: Vec<String>,
     /// If present, the exact set (globs) of workspace crates this crate may
     /// depend on through normal and build edges. Unlisted workspace
     /// dependencies are violations.
@@ -489,4 +497,46 @@ pub fn glob_match(pat: &str, name: &str) -> bool {
     glob::Pattern::new(pat)
         .map(|p| p.matches(name))
         .unwrap_or(false)
+}
+
+impl CrateRule {
+    /// Whether a crate living in `dir` (root-relative; `None` outside the
+    /// root) is selected by `dir` and `exclude_dirs`. Without `dir`, every
+    /// crate is; with it, a crate outside the root never is. A malformed
+    /// pattern selects nothing (validation reports it).
+    pub fn selects_dir(&self, dir: Option<&str>) -> bool {
+        let Some(pat) = &self.dir else { return true };
+        let Some(dir) = dir else { return false };
+        let within = |p: &str| {
+            crate::dirs::DirPattern::new(p)
+                .ok()
+                .is_some_and(|p| p.contains(dir).is_some())
+        };
+        within(pat) && !self.exclude_dirs.iter().any(|p| within(p))
+    }
+
+    /// The keys set beside `dir` other than `name` and `deny_reach`.
+    pub fn keys_beside_dir(&self) -> Vec<&'static str> {
+        let set = [
+            ("allow", self.allow.is_some()),
+            ("allow_dev", !self.allow_dev.is_empty()),
+            ("deny", !self.deny.is_empty()),
+            ("deny_normal", !self.deny_normal.is_empty()),
+            ("layer_exempt", !self.layer_exempt.is_empty()),
+            ("group_exempt", !self.group_exempt.is_empty()),
+            ("path_deps_exempt", !self.path_deps_exempt.is_empty()),
+            ("verus", self.verus),
+            ("deny_reach_dir", !self.deny_reach_dir.is_empty()),
+            ("deny_source_dir", !self.deny_source_dir.is_empty()),
+            ("deny_reexport", !self.deny_reexport.is_empty()),
+            ("allow_reexport", !self.allow_reexport.is_empty()),
+            ("unsafe", self.unsafe_policy.is_some()),
+            ("main", self.main.is_some()),
+            ("verus_only", self.verus_only),
+            ("public_modules", self.public_modules.is_some()),
+            ("public_modules_for", self.public_modules_for.is_some()),
+            ("modules", !self.modules.is_empty()),
+        ];
+        set.iter().filter(|(_, on)| *on).map(|(k, _)| *k).collect()
+    }
 }

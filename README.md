@@ -398,6 +398,7 @@ their rules combine.
 | `allow_dev` | Additional workspace crates allowed through dev edges |
 | `deny`, `deny_normal` | Dependencies (any crate, workspace or not) that are always violations |
 | `deny_reach` | Crates (globs) that must not be reachable through normal edges between workspace crates |
+| `dir`, `exclude_dirs` | Limit the rule to the crates matching `name` that live in or under the directory pattern `dir` (the layer `dir` syntax), minus those under an `exclude_dirs` pattern. A rule with `dir` sets `deny_reach` and nothing else: `name = "*"`, `dir = "std/*"`, `exclude_dirs = ["std/policy"]`, `deny_reach = ["engine"]` keeps every plugin but the policies from reaching the engine, a new plugin crate included |
 | `layer_exempt`, `group_exempt` | Grandfathered dependencies exempt from that axis. An exemption that suppresses nothing is reported as stale |
 | `verus` | Parse `verus!` bodies for this crate's module rules and source lints. Honored only when built with `--features verus`; otherwise one warning is printed |
 | `path_deps_exempt` | Path dependencies (crate-name globs) of this crate exempt from its workspace's `path_deps`. An exemption that suppresses nothing is reported as stale (`error[path-dep]`) |
