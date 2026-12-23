@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+
+### Rules
+
+* `external_allow`, `external_deny` and `external_build` now apply on a `[[group]]` as on a `[[layer]]`: an external
+  dependency is judged by the entry of each axis the crate belongs to (before, a group's were read and ignored). A
+  group's finding names it: ``group `engines` may not depend on external `vstd` ``.
+
 ## 0.11.0
 
 ### Rules

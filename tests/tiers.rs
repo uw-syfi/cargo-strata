@@ -248,3 +248,57 @@ fn a_layer_carves_out_a_directory_too() {
         "{e}"
     );
 }
+
+#[test]
+fn a_group_denies_an_external_crate() {
+    // Coral's engine roots: a composition root has no Verus dependency. A non-member path package counts as an
+    // external crate here (no `path_packages`).
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let w = |rel: &str, text: &str| {
+        let p = root.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    };
+    w(
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"core/c\", \"engines/r\"]\nresolver = \"2\"\n",
+    );
+    let pkg = |n: &str, deps: &str| {
+        format!(
+            "[package]\nname = \"{n}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[dependencies]\n{deps}"
+        )
+    };
+    w(
+        "ext/vstd/Cargo.toml",
+        &format!("{}\n[workspace]\n", pkg("vstd", "")),
+    );
+    w("ext/vstd/src/lib.rs", "");
+    w(
+        "core/c/Cargo.toml",
+        &pkg("c", "vstd = { path = \"../../ext/vstd\" }\n"),
+    );
+    w("core/c/src/lib.rs", "");
+    w(
+        "engines/r/Cargo.toml",
+        &pkg(
+            "r",
+            "c = { path = \"../../core/c\" }\nvstd = { path = \"../../ext/vstd\" }\n",
+        ),
+    );
+    w("engines/r/src/lib.rs", "");
+    w(
+        "strata.toml",
+        "[[group]]\nname = \"core\"\ndir = \"core\"\n\n[[group]]\nname = \"engines\"\ndir = \"engines/{root}\"\n\
+         external_deny = [\"vstd\"]\n",
+    );
+    let o = cargo_strata::run(Some(&root.join("Cargo.toml")), None).unwrap();
+    let got = o.lines.join("\n");
+    assert_eq!(o.violations, 1, "{got}");
+    assert!(
+        got.contains(
+            "`r` -> `vstd` (normal dependency): group `engines` may not depend on external `vstd`"
+        ),
+        "{got}"
+    );
+}

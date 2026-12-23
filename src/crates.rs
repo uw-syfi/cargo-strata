@@ -247,25 +247,31 @@ pub fn evaluate_local(
                     push(reason);
                 }
             }
-        } else if let Some(ax) = member(&cfg.layers, &e.from)
-            .map(|m| &cfg.layers[m.index])
-            .filter(|ax| e.kind == "normal" || e.kind == "build" && ax.external_build)
-        {
-            if let Some(g) = ax.external_deny.iter().find(|g| glob_match(g, &e.to)) {
-                push(format!(
-                    "layer `{}` may not depend on external `{g}`",
-                    ax.name
-                ));
-            } else if ax
-                .external_allow
-                .as_ref()
-                .is_some_and(|l| !any_glob(l, &e.to))
-            {
-                push(format!(
-                    "layer `{}` may depend on external crates {} only",
-                    ax.name,
-                    quote_list(ax.external_allow.as_deref().unwrap_or(&[]))
-                ));
+        } else {
+            // An external dependency: each axis's entry judges it (a layer's and a group's rules both apply).
+            for (axis, what) in [(&cfg.layers, "layer"), (&cfg.groups, "group")] {
+                let Some(ax) = member(axis, &e.from)
+                    .map(|m| &axis[m.index])
+                    .filter(|ax| e.kind == "normal" || e.kind == "build" && ax.external_build)
+                else {
+                    continue;
+                };
+                if let Some(g) = ax.external_deny.iter().find(|g| glob_match(g, &e.to)) {
+                    push(format!(
+                        "{what} `{}` may not depend on external `{g}`",
+                        ax.name
+                    ));
+                } else if ax
+                    .external_allow
+                    .as_ref()
+                    .is_some_and(|l| !any_glob(l, &e.to))
+                {
+                    push(format!(
+                        "{what} `{}` may depend on external crates {} only",
+                        ax.name,
+                        quote_list(ax.external_allow.as_deref().unwrap_or(&[]))
+                    ));
+                }
             }
         }
     }
