@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.11.0
+
+### Rules
+
+* `exclude_dirs = [...]` on a `[[layer]]` or `[[group]]`: directory patterns
+  the entry does not hold, though its crates match `crates` or live under
+  `dir` (a tier `dir = "std/*"` that leaves `std/engine` to its own tier). A
+  crate living there belongs to another entry, if any. An entry that holds no
+  crate yet is fine; a malformed pattern is a config error naming its line.
+* `allow_empty = true` on a `[[layer]]` or `[[group]]`: the entry may hold no
+  crate (a tier waiting for its first crate). Its `dir`, `crates` and
+  `exclude` are then not reported for matching nothing.
+
+### API
+
+* `config::Layer` gains `exclude_dirs` and `allow_empty`;
+  `axis::in_excluded_dir` tells whether a directory is carved out.
+
 ## 0.10.0
 
 ### Rules

@@ -249,6 +249,8 @@ example framework/plugin/deploy) checked the same way as layers.
 | `dir` | Directory pattern (root-relative) every member crate of this layer/group must live in or under (`error[placement]`); without `crates`, membership itself. See below |
 | `exclude` | Crate-name globs this layer/group does not hold, though they match `crates` or live under `dir`; a later entry may hold them. Each must match a crate the entry would otherwise hold |
 | `names`, `names_exclude` | Crate-name globs naming the entry's kind of crate, minus those matching `names_exclude`. Every member must match, and a crate that matches belongs to an entry on the same axis whose `names` it matches (`error[name]`). See below |
+| `exclude_dirs` | Directory patterns (the `dir` syntax) this layer/group does not hold, though its crates match `crates` or live under `dir`: a crate living in or under one belongs to another entry, if any. A carve-out names a place, so one that holds no crate yet is fine |
+| `allow_empty` | `true`: the entry may hold no crate (a tier waiting for its first crate). Without it (and without `allow_unknown_names`), a `dir` holding no crate, a `crates` glob matching none and an `exclude` glob matching none are configuration errors |
 
 Only edges between two crates that both belong to the axis are compared.
 Ordered layers cannot express a matrix (a mediator may use a proposer, a
@@ -284,6 +286,15 @@ and `exclude = ["*-root"]` on `version`, a `root` entry with
 and may use what the rest of the version may not. A new domain's root joins
 `root` with no config edit. With `allow_unknown_names` off, an `exclude`
 glob that matches no crate the entry would hold is a configuration error.
+
+`exclude_dirs` carves a directory out of an entry, for a tier axis whose
+tiers nest by directory. With ordered groups `core` (`dir = "core"`),
+`block` (`dir = "std/engine"`), `plugin` (`dir = "std/*"`,
+`exclude_dirs = ["std/engine"]`) and `root` (`dir = "engines"`), a crate in
+`std/engine/` is a block, not a plugin, so a block may not depend on a
+plugin, and a plugin added under any other `std/<kind>/` joins `plugin` with
+no config edit. `allow_empty = true` on `block` and `root` keeps the rule in
+force before their first crate lands.
 
 `names` ties a crate's name to where it sits, both ways. With
 

@@ -184,7 +184,7 @@ fn axis(
                 l.name
             )),
             (Some(globs), _) => {
-                for g in globs.iter().filter(|_| !unknown_ok) {
+                for g in globs.iter().filter(|_| !unknown_ok && !l.allow_empty) {
                     if !ws.iter().any(|(n, _)| glob_match(g, n)) {
                         out.push(format!(
                             "{f}:{}: {what} `{}`: `{g}` matches no workspace crate",
@@ -196,6 +196,7 @@ fn axis(
             }
             (None, Some(d)) => {
                 if !unknown_ok
+                    && !l.allow_empty
                     && !ws
                         .iter()
                         .any(|(n, dir)| holds(l, n, dir.as_deref()).is_some())
@@ -226,7 +227,16 @@ fn axis(
                 l.name
             ));
         }
-        for g in l.exclude.iter().filter(|_| !unknown_ok) {
+        for d in &l.exclude_dirs {
+            if let Err(e) = DirPattern::new(d) {
+                out.push(format!(
+                    "{f}:{}: {what} `{}`: `exclude_dirs` entry `{d}` is not a directory pattern: {e}",
+                    at(i, "exclude_dirs", d),
+                    l.name
+                ));
+            }
+        }
+        for g in l.exclude.iter().filter(|_| !unknown_ok && !l.allow_empty) {
             if !ws.iter().any(|(n, dir)| {
                 glob_match(g, n) && holds_unexcluded(l, n, dir.as_deref()).is_some()
             }) {
