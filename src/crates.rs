@@ -290,6 +290,7 @@ pub fn evaluate_local(
             .crates
             .iter()
             .filter(|r| glob_match(&r.name, name) && !r.deny_reach.is_empty())
+            .filter(|r| r.selects_dir(locals.get(name.as_str()).and_then(|l| l.dir.as_deref())))
         {
             let mut seen: HashSet<&str> = HashSet::new();
             let mut stack = vec![name.as_str()];
@@ -313,8 +314,12 @@ pub fn evaluate_local(
                         optional: false,
                     },
                     format!(
-                        "`{h}` is reachable through normal dependencies (`deny_reach` for `{}`)",
-                        r.name
+                        "`{h}` is reachable through normal dependencies (`deny_reach` for `{}`{})",
+                        r.name,
+                        r.dir
+                            .as_ref()
+                            .map(|d| format!(" in `{d}`"))
+                            .unwrap_or_default()
                     ),
                 ));
             }

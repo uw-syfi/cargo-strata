@@ -421,12 +421,50 @@ pub fn validate_loaded(
         .collect();
     for (i, r) in cfg.crates.iter().enumerate() {
         let t = crate_tables.get(i).copied().unwrap_or(0);
-        if !ok && !ws.iter().any(|(n, _)| glob_match(&r.name, n)) {
+        if !ok
+            && !ws
+                .iter()
+                .any(|(n, d)| glob_match(&r.name, n) && r.selects_dir(d.as_deref()))
+        {
             out.push(format!(
                 "{f}:{}: `[[crate]] name = \"{}\"` matches no workspace crate",
                 lines.key_line(t, "name"),
                 r.name
             ));
+        }
+        for d in r.dir.iter().chain(&r.exclude_dirs) {
+            if let Err(e) = DirPattern::new(d) {
+                out.push(format!(
+                    "{f}:{}: crate `{}`: `{d}` is not a directory pattern: {e}",
+                    lines.key_line(
+                        t,
+                        if r.dir.as_ref() == Some(d) {
+                            "dir"
+                        } else {
+                            "exclude_dirs"
+                        }
+                    ),
+                    r.name
+                ));
+            }
+        }
+        if r.dir.is_none() && !r.exclude_dirs.is_empty() {
+            out.push(format!(
+                "{f}:{}: crate `{}`: `exclude_dirs` without `dir`",
+                lines.key_line(t, "exclude_dirs"),
+                r.name
+            ));
+        }
+        if r.dir.is_some() {
+            let beside = r.keys_beside_dir();
+            if !beside.is_empty() || r.deny_reach.is_empty() {
+                out.push(format!(
+                    "{f}:{}: crate `{}`: a rule with `dir` sets `deny_reach` and nothing else (found {})",
+                    lines.key_line(t, "dir"),
+                    r.name,
+                    if beside.is_empty() { "no `deny_reach`".to_string() } else { beside.iter().map(|k| format!("`{k}`")).collect::<Vec<_>>().join(", ") }
+                ));
+            }
         }
         for (key, list) in [
             ("allow", r.allow.as_deref().unwrap_or(&[])),
