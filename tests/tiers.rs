@@ -99,12 +99,32 @@ fn a_block_never_depends_on_a_plugin() {
     );
 }
 
+/// One crate per tier, no edges.
+const BARE: &[(&str, &str, &[&str])] = &[
+    ("core/c", "c", &[]),
+    ("std/engine/e", "e", &[]),
+    ("std/kind/k", "k", &[]),
+    ("engines/r", "r", &[]),
+];
+
+/// One crate per tier plus one planted edge `from -> to` (directories).
+fn planted(from: &str, to: &str) -> String {
+    let mut crates: Vec<(&str, &str, Vec<&str>)> =
+        BARE.iter().map(|(d, n, deps)| (*d, *n, deps.to_vec())).collect();
+    crates.iter_mut().find(|(d, _, _)| *d == from).unwrap().2.push(to);
+    let refs: Vec<(&str, &str, &[&str])> =
+        crates.iter().map(|(d, n, deps)| (*d, *n, deps.as_slice())).collect();
+    lines(TIERS, &refs)
+}
+
 #[test]
 fn core_never_depends_on_a_tier_above() {
     for (dir, name) in [("std/engine/e", "e"), ("std/kind/k", "k"), ("engines/r", "r")] {
-        let e = lines(TIERS, &[(dir, name, &[]), ("core/c", "c", &[dir])]);
+        let e = planted("core/c", dir);
         assert!(
-            e.contains(&format!("`c` -> `{name}` (normal dependency): group `core` may not depend on higher group")),
+            e.contains(&format!(
+                "`c` -> `{name}` (normal dependency): group `core` may not depend on higher group"
+            )),
             "{dir}: {e}"
         );
     }
@@ -112,9 +132,11 @@ fn core_never_depends_on_a_tier_above() {
 
 #[test]
 fn a_plugin_never_depends_on_an_engine_root() {
-    let e = lines(TIERS, &[("engines/r", "r", &[]), ("std/kind/k", "k", &["engines/r"])]);
+    let e = planted("std/kind/k", "engines/r");
     assert!(
-        e.contains("`k` -> `r` (normal dependency): group `std/kind` may not depend on higher group `engines`"),
+        e.contains(
+            "`k` -> `r` (normal dependency): group `std/kind` may not depend on higher group `engines`"
+        ),
         "{e}"
     );
 }
