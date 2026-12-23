@@ -391,6 +391,12 @@ pub struct Layer {
     /// matching none are configuration errors.
     #[serde(default)]
     pub allow_empty: bool,
+    /// `false`: `report_unused_edges` does not judge this entry's
+    /// `may_depend_on`, which is a fixed rule (say, which plugin kinds may use
+    /// which) rather than an inventory of the edges in use. Only `false` is
+    /// accepted; leave it out otherwise.
+    #[serde(default)]
+    pub report_unused: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, Clone, Default)]

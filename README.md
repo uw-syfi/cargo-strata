@@ -251,6 +251,7 @@ example framework/plugin/deploy) checked the same way as layers.
 | `names`, `names_exclude` | Crate-name globs naming the entry's kind of crate, minus those matching `names_exclude`. Every member must match, and a crate that matches belongs to an entry on the same axis whose `names` it matches (`error[name]`). See below |
 | `exclude_dirs` | Directory patterns (the `dir` syntax) this layer/group does not hold, though its crates match `crates` or live under `dir`: a crate living in or under one belongs to another entry, if any. A carve-out names a place, so one that holds no crate yet is fine |
 | `allow_empty` | `true`: the entry may hold no crate (a tier waiting for its first crate). Without it (and without `allow_unknown_names`), a `dir` holding no crate, a `crates` glob matching none and an `exclude` glob matching none are configuration errors |
+| `report_unused` | `false`: `report_unused_edges` does not judge this entry's `may_depend_on`, because the list is a fixed rule (which plugin kinds may use which) rather than an inventory of the edges in use: an entry naming a kind no crate uses yet stays. Only `false` may be set; `false` without `may_depend_on` is a config error |
 
 Only edges between two crates that both belong to the axis are compared.
 Ordered layers cannot express a matrix (a mediator may use a proposer, a

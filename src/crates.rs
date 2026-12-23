@@ -581,7 +581,11 @@ pub fn unused_entry_edges(
     used: &HashSet<(&'static str, String, String)>,
 ) -> Vec<(usize, String)> {
     let mut out = Vec::new();
-    for (i, l) in axis.iter().enumerate() {
+    for (i, l) in axis
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.report_unused != Some(false))
+    {
         for dep in l.may_depend_on.iter().flatten() {
             if *dep != l.name
                 && !used

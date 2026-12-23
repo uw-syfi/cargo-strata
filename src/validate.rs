@@ -220,6 +220,20 @@ fn axis(
                 }
             }
         }
+        if l.report_unused == Some(true) {
+            out.push(format!(
+                "{f}:{}: {what} `{}`: `report_unused = true` is the default; only `false` may be set",
+                key_line(i, "report_unused"),
+                l.name
+            ));
+        }
+        if l.report_unused == Some(false) && l.may_depend_on.is_none() {
+            out.push(format!(
+                "{f}:{}: {what} `{}`: `report_unused = false` without `may_depend_on`",
+                key_line(i, "report_unused"),
+                l.name
+            ));
+        }
         if l.names.is_empty() && !l.names_exclude.is_empty() {
             out.push(format!(
                 "{f}:{}: {what} `{}`: `names_exclude` without `names`",
