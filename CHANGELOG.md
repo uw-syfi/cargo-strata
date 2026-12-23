@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0
+
+### Rules
+
+* `report_unused = false` on a `[[layer]]` or `[[group]]`: `report_unused_edges` does not judge the entry's
+  `may_depend_on`, which is then a fixed rule (which plugin kinds may use which) rather than an inventory of the edges
+  in use. Only `false` may be set, and only beside `may_depend_on` (config errors otherwise).
+
 ## 0.13.0
 
 ### Rules

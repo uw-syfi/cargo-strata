@@ -183,3 +183,43 @@ fn a_single_workspace_entry_is_judged_with_manifest_path() {
         e[0]
     );
 }
+
+#[test]
+fn an_entry_with_report_unused_false_is_not_judged() {
+    // `top`'s list is a fixed rule: its unused `base` entry is not reported; `mid`, still judged, would be.
+    let fixed = LAYERS.replace(
+        "name = \"top\"\n",
+        "name = \"top\"\nreport_unused = false\n",
+    );
+    let o = run(workspace("dependencies", ON, &fixed).path());
+    assert_eq!(o.violations, 0, "{}", o.lines.join("\n"));
+    let both = fixed.replace(
+        "may_depend_on = [\"mid\"]",
+        "may_depend_on = [\"mid\", \"base\"]",
+    );
+    let o = run(workspace("dependencies", ON, &both).path());
+    let e = unused(&o);
+    assert_eq!(e.len(), 1, "{}", o.lines.join("\n"));
+    assert!(
+        e[0].contains("layer `mid` may depend on `base`"),
+        "{}",
+        e[0]
+    );
+}
+
+#[test]
+fn report_unused_takes_only_false() {
+    let on = LAYERS.replace("name = \"top\"\n", "name = \"top\"\nreport_unused = true\n");
+    let r = cargo_strata::run(
+        Some(&workspace("dependencies", ON, &on).path().join("Cargo.toml")),
+        None,
+    );
+    let text = match r {
+        Err(e) => e,
+        Ok(o) => o.lines.join("\n"),
+    };
+    assert!(
+        text.contains("`report_unused = true` is the default"),
+        "{text}"
+    );
+}
