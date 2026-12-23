@@ -248,3 +248,49 @@ fn a_layer_carves_out_a_directory_too() {
         "{e}"
     );
 }
+
+#[test]
+fn a_group_denies_an_external_crate() {
+    // Coral's engine roots: a composition root has no Verus dependency. A path package outside the workspace counts
+    // as an external crate here (no `path_packages`); it lives outside the workspace directory, since a path
+    // dependency inside it would join the workspace.
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let ext = tempfile::tempdir().unwrap();
+    let vstd = ext.path().join("vstd");
+    let w = |p: &std::path::Path, text: &str| {
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    };
+    let pkg = |n: &str, deps: &str| {
+        format!(
+            "[package]\nname = \"{n}\"\nversion = \"0.0.0\"\nedition = \"2021\"\n\n[dependencies]\n{deps}"
+        )
+    };
+    let dep = format!("vstd = {{ path = {:?} }}\n", vstd.to_str().unwrap());
+    w(&vstd.join("Cargo.toml"), &pkg("vstd", ""));
+    w(&vstd.join("src/lib.rs"), "");
+    w(
+        &root.join("Cargo.toml"),
+        "[workspace]\nmembers = [\"core/c\", \"engines/r\"]\nresolver = \"2\"\n",
+    );
+    w(&root.join("core/c/Cargo.toml"), &pkg("c", &dep));
+    w(&root.join("core/c/src/lib.rs"), "");
+    let rdeps = format!("c = {{ path = \"../../core/c\" }}\n{dep}");
+    w(&root.join("engines/r/Cargo.toml"), &pkg("r", &rdeps));
+    w(&root.join("engines/r/src/lib.rs"), "");
+    w(
+        &root.join("strata.toml"),
+        "[[group]]\nname = \"core\"\ndir = \"core\"\n\n[[group]]\nname = \"engines\"\n\
+         dir = \"engines/{root}\"\nexternal_deny = [\"vstd\"]\n",
+    );
+    let o = cargo_strata::run(Some(&root.join("Cargo.toml")), None).unwrap();
+    let got = o.lines.join("\n");
+    assert_eq!(o.violations, 1, "{got}");
+    assert!(
+        got.contains(
+            "`r` -> `vstd` (normal dependency): group `engines` may not depend on external `vstd`"
+        ),
+        "{got}"
+    );
+}

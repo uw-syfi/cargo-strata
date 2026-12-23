@@ -150,16 +150,19 @@ pub fn oracle(cfg: &Config, ws: &[String], edges: &[Edge]) -> BTreeSet<Key> {
                     out.insert(k(tag, &e.from, &e.to, e.kind));
                 }
             }
-        } else if e.kind == "normal"
-            && let Some(a) = member(&cfg.layers, &e.from)
-        {
-            let l = &cfg.layers[a];
-            if l.external_deny.iter().any(|p| g(p, &e.to))
-                || l.external_allow
-                    .as_ref()
-                    .is_some_and(|al| !al.iter().any(|p| g(p, &e.to)))
-            {
-                out.insert(k("ext", &e.from, &e.to, e.kind));
+        } else if e.kind == "normal" {
+            for (axis, tag) in [(&cfg.layers, "ext"), (&cfg.groups, "gext")] {
+                let Some(a) = member(axis, &e.from) else {
+                    continue;
+                };
+                let l = &axis[a];
+                if l.external_deny.iter().any(|p| g(p, &e.to))
+                    || l.external_allow
+                        .as_ref()
+                        .is_some_and(|al| !al.iter().any(|p| g(p, &e.to)))
+                {
+                    out.insert(k(tag, &e.from, &e.to, e.kind));
+                }
             }
         }
     }
@@ -257,6 +260,8 @@ pub fn actual(cfg: &Config, ws: &[String], edges: &[Edge]) -> BTreeSet<Key> {
                 "allow"
             } else if reason.starts_with("layer `") && reason.contains("external") {
                 "ext"
+            } else if reason.starts_with("group `") && reason.contains("external") {
+                "gext"
             } else if reason.starts_with("layer `") {
                 "layer"
             } else if reason.starts_with("group `") {
