@@ -379,6 +379,18 @@ pub struct Layer {
     /// Crate-name globs carved out of `names`.
     #[serde(default)]
     pub names_exclude: Vec<String>,
+    /// Directory patterns (the `dir` syntax) this entry does not hold, though
+    /// its crates match `crates` or live under `dir`: a crate living in or
+    /// under one belongs to another entry, if any. A carve-out names a place,
+    /// which may hold no crate yet, so an entry matching nothing is fine.
+    #[serde(default)]
+    pub exclude_dirs: Vec<String>,
+    /// The entry may hold no crate: a tier that waits for its first crate.
+    /// Without it (and without `allow_unknown_names`), a `dir` holding no
+    /// workspace crate, a `crates` glob matching none and an `exclude` glob
+    /// matching none are configuration errors.
+    #[serde(default)]
+    pub allow_empty: bool,
 }
 
 #[derive(Debug, Deserialize, Clone, Default)]

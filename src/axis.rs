@@ -16,10 +16,21 @@ pub struct Membership {
 /// decides and `dir` only names the instance; without, the directory decides.
 /// A name matching `exclude` is never held.
 pub fn holds(l: &Layer, name: &str, dir: Option<&str>) -> Option<Captures> {
-    if l.exclude.iter().any(|g| glob_match(g, name)) {
+    if l.exclude.iter().any(|g| glob_match(g, name)) || in_excluded_dir(l, dir) {
         return None;
     }
     holds_unexcluded(l, name, dir)
+}
+
+/// Whether a crate living in `dir` lives in or under one of the entry's
+/// `exclude_dirs`. A crate with no directory (outside the root) is never in
+/// one; a malformed pattern matches nothing (validation reports it).
+pub fn in_excluded_dir(l: &Layer, dir: Option<&str>) -> bool {
+    let Some(dir) = dir else { return false };
+    l.exclude_dirs
+        .iter()
+        .filter_map(|d| DirPattern::new(d).ok())
+        .any(|p| p.contains(dir).is_some())
 }
 
 /// `holds` before `exclude` applies: whether a crate matches `crates` or
