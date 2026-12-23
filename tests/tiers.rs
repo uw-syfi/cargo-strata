@@ -255,6 +255,10 @@ fn a_group_denies_an_external_crate() {
     // external crate here (no `path_packages`).
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
+    // The external crate lives outside the workspace directory (a path dependency inside it would join the workspace).
+    let ext = tempfile::tempdir().unwrap();
+    let vstd = ext.path().join("vstd");
+    std::fs::create_dir_all(vstd.join("src")).unwrap();
     let w = |rel: &str, text: &str| {
         let p = root.join(rel);
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
