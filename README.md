@@ -182,6 +182,7 @@ config over several workspaces, see [`[[workspace]]`](#workspace)):
 
 ```sh
 cargo strata check [--manifest-path Cargo.toml] [--config strata.toml] [--strict]
+cargo strata crates [--manifest-path Cargo.toml] [--verified] [--built-from <crate>]...
 cargo strata init [--manifest-path ..] [--output strata.toml] [--verus]
 ```
 
@@ -358,6 +359,49 @@ holds), never dev. Findings:
 
 With several `[[workspace]]`s the full run judges reachability over all of
 them; a run on one of them does not.
+
+### `[outside]`
+
+A workspace outside the repository, such as a plugin's, builds on another one,
+its home. Verus says 0 errors of a crate that uses code it never saw, so this
+rule asks who read each crate that the workspace stands on. It reads cargo's
+resolved graph of both workspaces.
+
+```toml
+[outside]
+home = "../server"                            # relative to the config file
+classes = "verus-lint.d/crate-classes.toml"   # relative to `home`
+data = ["wire/*"]                             # crates of plain data in `home`
+
+[[outside.may_use]]
+crate = "my-engine"
+uses = "serve/session"
+reason = "plain code that no proof speaks of"
+```
+
+| Key | Meaning |
+| --- | --- |
+| `home` | The directory of the workspace this one builds on |
+| `classes` | The verus-lint config file of the home's one `crate_classes` rule: its `trusted`, `proposer` and `shell` crates, and the tiers `ground` and `assembly` |
+| `data` | Directory patterns of home crates that a verified crate may use though nobody proved them |
+| `[[outside.may_use]]` | One use that is allowed all the same: the verified `crate`, what it `uses` (a directory of the home's, or any other package's name) and the `reason` |
+
+A member is verified when its manifest says `[package.metadata.verus]
+verify = true`. Dev-dependencies are not judged as uses. Findings:
+
+* `error[unseen-package]`: a package that the home is not built with, by name,
+  version and source.
+* `error[unseen-path]`: a path package that is a member of neither workspace.
+* `error[unseen-build-script]`, `error[unseen-macro]`: a member that writes
+  code no rule reads.
+* `error[unseen-promise]`: a verified member uses a member that is not
+  verified, a home crate that is trusted, a proposer, a shell, an assembly or
+  in no class, or a package that is not `ground`.
+* `error[unseen-table]`: a `may_use` entry that allows nothing.
+
+`cargo strata crates` lists a workspace's crates, a line `NAME DIR` each:
+`--verified` only those that Verus proves, `--built-from <crate>` (repeatable)
+every local package that the named members are built from.
 
 ### Splitting layers across files
 
