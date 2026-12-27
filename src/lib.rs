@@ -9,6 +9,7 @@ pub mod lints;
 pub mod load;
 pub mod metadata;
 pub mod modules;
+pub mod outside;
 pub mod reach;
 pub mod resolve;
 pub mod scan;
@@ -145,6 +146,14 @@ pub fn run_with(
             &cfg_name,
         ));
     }
+    if let Some(o) = &cfg.outside {
+        bad.extend(outside::validate(o, &cfg_name));
+        if !cfg.workspaces.is_empty() {
+            bad.push(format!(
+                "{cfg_name}: [outside] judges one workspace; it does not go with `[[workspace]]`"
+            ));
+        }
+    }
     if !bad.is_empty() {
         return Err(bad.join("\n"));
     }
@@ -187,6 +196,22 @@ pub fn run_with(
             } else {
                 out.violations += 1;
             }
+        }
+    }
+    if let Some(o) = &cfg.outside {
+        let home = cfg_dir.join(&o.home);
+        let classes = home.join(&o.classes);
+        let text = std::fs::read_to_string(&classes)
+            .map_err(|e| format!("cannot read {}: {e}", classes.display()))?;
+        let found = outside::check(
+            &metadata::full(manifest)?,
+            &metadata::full(Some(&home.join("Cargo.toml")))?,
+            o,
+            &outside::classes(&classes.display().to_string(), &text)?,
+        )?;
+        for f in found {
+            out.lines.push(format!("error[{}]: {}", f.kind, f.msg));
+            out.violations += 1;
         }
     }
     if !VERUS_FEATURE && cfg.crates.iter().any(|r| r.verus) {

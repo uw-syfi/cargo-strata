@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.15.0
+
+### Rules
+
+* `[outside]`: a workspace whose crates build on another one, its `home`, and ask Verus to believe what they say. Over
+  cargo's resolved graph: a package that the home is not built with (`error[unseen-package]`), a path package of neither
+  workspace (`unseen-path`), a member's build script (`unseen-build-script`), a member that is a macro crate
+  (`unseen-macro`), and a verified member that uses a crate nobody proved, or one of the home's that is trusted, a
+  proposer, a shell or an assembly by the home's verus-lint rule `crate_classes` (`unseen-promise`).
+  `[[outside.may_use]]` allows one use with its reason; an entry that allows nothing is `unseen-table`.
+
+### Commands
+
+* `cargo strata crates [--verified] [--built-from <crate>]...` lists the members of a workspace, those that Verus
+  proves, or every local package that the named members are built from: a line `NAME DIR` each.
+
 ## 0.14.0
 
 ### Rules

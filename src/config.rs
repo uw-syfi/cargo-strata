@@ -100,6 +100,9 @@ pub struct Config {
     pub forbids: Vec<Forbid>,
     /// Crates that some root crate's build must reach (`[reach]`).
     pub reach: Option<Reach>,
+    /// What the crates of a workspace that builds on another one may stand
+    /// on (`[outside]`).
+    pub outside: Option<Outside>,
 }
 
 /// `[reach]`: every member living in or under one of `dirs` must be
@@ -125,6 +128,40 @@ pub struct Reach {
     /// longer a member under `dirs`), so the list only shrinks. A missing
     /// directory holds no exemptions.
     pub allow_dir: Option<String>,
+}
+
+/// `[outside]`: this workspace builds on another one, its home. Each crate it
+/// stands on must be a member of one of the two, or a package the home is
+/// built with; no member has a build script or is a macro crate; and a member
+/// with `[package.metadata.verus] verify = true` uses only what is proved.
+#[derive(Debug, Deserialize, Clone, Default)]
+#[serde(deny_unknown_fields)]
+pub struct Outside {
+    /// The home workspace's directory (relative to the config file's
+    /// directory, or absolute).
+    pub home: String,
+    /// The verus-lint config file (relative to `home`) with the one rule of
+    /// kind `crate_classes`: which of the home's crates are trusted, a
+    /// proposer, a shell, an assembly or ground.
+    pub classes: String,
+    /// Directory patterns (relative to `home`) of its crates of plain data,
+    /// which a verified crate may use though nobody proved them.
+    #[serde(default)]
+    pub data: Vec<String>,
+    /// What a verified crate uses all the same.
+    #[serde(default)]
+    pub may_use: Vec<MayUse>,
+}
+
+/// An `[[outside.may_use]]` entry. One that allows nothing is a finding.
+#[derive(Debug, Deserialize, Clone, Default)]
+#[serde(deny_unknown_fields)]
+pub struct MayUse {
+    #[serde(rename = "crate")]
+    pub krate: String,
+    /// A directory of the home's, or the name of any other package.
+    pub uses: String,
+    pub reason: String,
 }
 
 /// A `[[workspace]]` entry: the workspaces whose root directory matches
