@@ -103,6 +103,20 @@ pub struct Config {
     /// What the crates of a workspace that builds on another one may stand
     /// on (`[outside]`).
     pub outside: Option<Outside>,
+    /// Where files stand that belong to no crate (`[files]`).
+    pub files: Option<Files>,
+}
+
+/// `[files]`: every file git tracks under `root` lives in a workspace crate's
+/// directory or in one of `places`.
+#[derive(Debug, Deserialize, Clone, Default)]
+#[serde(deny_unknown_fields)]
+pub struct Files {
+    /// Directory patterns (relative to `root`; `.` is the root itself). One
+    /// holds the files directly in the directories it matches; with `/**` at
+    /// its end those of every directory below too. One that holds no file is
+    /// a finding.
+    pub places: Vec<String>,
 }
 
 /// `[reach]`: every member living in or under one of `dirs` must be

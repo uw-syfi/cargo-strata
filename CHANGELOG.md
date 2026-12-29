@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.16.0
+
+### Rules
+
+* `[files]`: every file git tracks under the root stands in a workspace crate or in one of `places`, the directories
+  that hold what belongs to no crate (`error[place]`). What a moved crate leaves behind, a source file with no manifest
+  or a folder that no tool reads any more, stands in neither. A place that holds no file is `error[place-entry]`.
+
 ## 0.15.0
 
 ### Rules

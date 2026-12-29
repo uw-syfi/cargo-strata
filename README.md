@@ -403,6 +403,30 @@ verify = true`. Dev-dependencies are not judged as uses. Findings:
 `--verified` only those that Verus proves, `--built-from <crate>` (repeatable)
 every local package that the named members are built from.
 
+### `[files]`
+
+The layers say where a crate may live. `[files]` says it of everything else:
+each file git tracks under the root lives in a workspace crate's directory, or
+in one of `places`. So a folder cannot come back beside its new home, as a
+merge of an old branch brings it back, without its place being named.
+
+```toml
+[files]
+places = [
+  ".",                 # the root's own files
+  "docs/*",            # the files of docs/guide, not those of docs or of docs/guide/deep
+  "tests/fixtures/**", # and of every directory below
+]
+```
+
+| Key | Meaning |
+| --- | --- |
+| `places` | Directory patterns (the `dir` syntax, without captures). One holds the files directly in the directories it matches; `/**` at its end takes the directories below too. A file in no crate and no place is `error[place]`, one line a directory; a place that holds no file is `error[place-entry]` |
+
+A crate at the root holds the files of the root directory alone. A run that
+checks one of several `[[workspace]]`s does not judge the files, and a tree
+where git tracks nothing (an unpacked archive) gets a warning.
+
 ### Splitting layers across files
 
 A config with many layers can keep one file per layer, so that adding a

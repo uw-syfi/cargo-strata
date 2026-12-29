@@ -4,6 +4,7 @@ pub mod crates;
 pub mod dirs;
 pub mod facts;
 pub mod features;
+pub mod files;
 pub mod init;
 pub mod lints;
 pub mod load;
@@ -154,6 +155,9 @@ pub fn run_with(
             ));
         }
     }
+    if let Some(f) = &cfg.files {
+        bad.extend(files::validate(f, &cfg_name));
+    }
     if !bad.is_empty() {
         return Err(bad.join("\n"));
     }
@@ -195,6 +199,23 @@ pub fn run_with(
                 out.errors += 1;
             } else {
                 out.violations += 1;
+            }
+        }
+    }
+    // Checking one of several workspaces sees only its crates; the full run
+    // judges the files.
+    if let Some(f) = cfg.files.as_ref().filter(|_| complete) {
+        match files::tracked(&root) {
+            None => out.warnings.push(format!(
+                "[files] is not judged: git tracks no file under {}",
+                root.display()
+            )),
+            Some(tracked) => {
+                let crates = all_locals.values().filter_map(|l| l.dir.clone()).collect();
+                for (kind, msg) in files::check(f, &crates, &tracked)? {
+                    out.lines.push(format!("error[{kind}]: {msg}"));
+                    out.violations += 1;
+                }
             }
         }
     }
